@@ -26,6 +26,9 @@ object Classifier {
                 554 in ports || 8554 in ports -> DeviceType.CAMERA
             has("playstation", "ps4", "ps5", "xbox", "nintendo") -> DeviceType.CONSOLE
             8008 in ports && 8009 in ports -> DeviceType.TV
+            has("smart.tapoplug", "smart.kasaplug", "iot.smartplug", "smart.tapobulb", "iot.smartbulb", "smart.taposwitch",
+                "smart.tapohub", "tpri-device") -> DeviceType.IOT
+            has("smart.ipcamera", "smart.tapocamera", "tapo c") -> DeviceType.CAMERA
             s.contains("_sonos") || s.contains("_spotify-connect") || s.contains("_raop") && !s.contains("_airplay") ||
                 has("sonos", "echo", "alexa", "homepod", "nest audio", "nest mini", "google home", "speaker", "jbl", "bose") -> DeviceType.SPEAKER
             has("synology", "diskstation", "qnap", "nas", "truenas", "unraid") || 5001 in ports -> DeviceType.NAS
@@ -33,7 +36,7 @@ object Classifier {
             has("ipad", "tablet", "galaxy tab", "pad ") -> DeviceType.TABLET
             has("iphone", "android", "galaxy", "redmi-", "mi-", "sm-", "moto", "honor", "nothing-phone", "pixel", "xiaomi", "redmi", "poco", "oneplus", "huawei", "oppo", "vivo", "realme",
                 "phone", "motorola", "nokia") || 62078 in ports || s.contains("_companion-link") && !has("mac") -> DeviceType.PHONE
-            has("router", "gateway", "fritz", "tp-link", "archer", "zte", "huawei hg", "speedport", "vodafone", "cosmote",
+            has("router", "gateway", "fritz", "repeater", "tp-link", "archer", "zte", "huawei hg", "speedport", "vodafone", "cosmote",
                 "nova", "openwrt", "mikrotik", "unifi", "access point", "deco", "mesh") -> DeviceType.ROUTER
             s.contains("_hap") || s.contains("_homekit") || s.contains("_hue") || s.contains("_matter") ||
                 has("esp_", "esp-", "esp32", "esp8266", "tasmota", "shelly", "sonoff", "tuya", "hue", "bulb", "plug", "thermostat", "vacuum", "roborock",
@@ -90,7 +93,7 @@ object Classifier {
         "Ubiquiti", "UniFi", "MikroTik", "Roku", "Bosch", "Siemens", "Daikin", "Panasonic", "Nintendo", "Microsoft", "Raspberry Pi",
         "Espressif", "Broadlink", "Yeelight", "Roborock", "Dreame", "Ecovacs", "Netatmo", "Arlo", "Eufy", "Sonos", "Bose",
         "Denon", "Yamaha", "Plex", "Home Assistant", "Vodafone", "Cosmote", "Nova", "Technicolor", "Sagemcom", "Zyxel",
-        "D-Link", "Tenda", "Mercusys", "Linksys", "Netatmo", "Somfy", "Nuki", "Tado", "Withings", "Fibaro", "Hisense", "TCL",
+        "TPRI", "D-Link", "Tenda", "Mercusys", "Linksys", "Netatmo", "Somfy", "Nuki", "Tado", "Withings", "Fibaro", "Hisense", "TCL",
         "Toshiba", "Sharp", "Vestel", "Nokia", "Motorola", "OnePlus", "Oppo", "Realme", "Honor", "Lenovo", "Dell", "Acer",
     )
 
@@ -99,6 +102,7 @@ object Classifier {
         val t = texts.filterNotNull().joinToString(" ")
         if (t.isBlank()) return null
         return MAKERS.firstOrNull { m -> Regex("(?i)(^|[^a-z])" + Regex.escape(m) + "([^a-z]|$)").containsMatchIn(t) }
+            ?.let { if (it == "TPRI") "TP-Link" else it }
     }
 
     /** A certificate subject worth showing as a name: not a bare serial number or UUID. */
@@ -117,6 +121,6 @@ object Classifier {
         if (mac == null || !Subnet.isMac(mac)) return null
         val m = Subnet.normMac(mac)
         if (isRandomMac(m)) return null
-        return OUI[m.substring(0, 8)]
+        return OUI[m.substring(0, 8)] ?: Oui.lookup(m)
     }
 }

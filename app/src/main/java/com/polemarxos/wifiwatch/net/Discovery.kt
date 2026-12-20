@@ -7,6 +7,7 @@ import com.polemarxos.wifiwatch.core.Classifier
 import com.polemarxos.wifiwatch.core.Device
 import com.polemarxos.wifiwatch.core.DeviceType
 import com.polemarxos.wifiwatch.core.Dns
+import com.polemarxos.wifiwatch.core.TpLinkCodec
 import com.polemarxos.wifiwatch.core.Inventory
 import com.polemarxos.wifiwatch.core.NetBiosCodec
 import com.polemarxos.wifiwatch.core.Ports
@@ -62,6 +63,7 @@ class Discovery(private val context: Context, private val link: Link) {
         var httpCode: Int? = null,
         var httpRealm: String? = null,
         var certName: String? = null,
+        var tp: TpLinkCodec.Info? = null,
         val ports: MutableSet<Int> = sortedSetOf(),
     )
 
@@ -82,6 +84,7 @@ class Discovery(private val context: Context, private val link: Link) {
                 val mdnsJob = async { mdns(listen) }
                 val ssdpJob = async { ssdp(listen, ssdpReplies) }
                 val nbJob = async { netbios(hosts, listen + 1_500) }
+                val tpJob = async { tplink(listen) }
 
                 val gate = Semaphore(if (light) 32 else 48)
                 var done = 0
@@ -97,6 +100,7 @@ class Discovery(private val context: Context, private val link: Link) {
 
                 mdnsJob.await().forEach { (ip, h) -> if (sameNet(ip)) at(ip).mdns = h }
                 nbJob.await().forEach { (ip, info) -> if (sameNet(ip)) at(ip).nb = info }
+                tpJob.await().forEach { (ip, info) -> if (sameNet(ip)) at(ip).tp = info }
                 ssdpJob.await()
             }
             progress(0.9f)
@@ -124,7 +128,8 @@ class Discovery(private val context: Context, private val link: Link) {
             at(link.ip)
             at(link.gateway)
             // Ask the router and each device who it is.
-            val alive = seen.values.filter { it.ip != link.ip && (it.pingMs != null || it.mdns != null || it.nb != null || it.upnp != null || it.ip == link.gateway) }
+            val alive = seen.values.filter { it.ip != link.ip && (it.pingMs != null || it.mdns != null || it.nb != null || it.upnp != null ||
+                it.tp != null || it.ip == link.gateway) }
             val idGate = Semaphore(if (light) 8 else 16)
             var idDone = 0
             coroutineScope {
@@ -143,10 +148,12 @@ class Discovery(private val context: Context, private val link: Link) {
             alive.sortedBy { Subnet.sortKey(it.ip) }.forEach { s ->
                 DebugLog.log("  ${s.ip}: ping=${s.pingMs} ports=${s.ports.joinToString(",")} dns=${s.routerName} rdns=${s.rdns} " +
                     "mdns=${s.mdns?.hostname}/${s.mdns?.friendly}/${s.mdns?.services?.joinToString(",")} nb=${s.nb?.name}/${s.nb?.mac} " +
-                    "upnp=${s.upnp?.friendlyName}/${s.upnp?.manufacturer}/${s.upnp?.modelName} http=${s.httpCode}/${s.httpTitle}/${s.httpServer}/${s.httpRealm} cert=${s.certName}")
+                    "upnp=${s.upnp?.friendlyName}/${s.upnp?.manufacturer}/${s.upnp?.modelName} http=${s.httpCode}/${s.httpTitle}/${s.httpServer}/${s.httpRealm} cert=${s.certName} " +
+                    "tplink=${s.tp?.alias}/${s.tp?.model}/${s.tp?.type}")
             }
             val now = System.currentTimeMillis()
-            val devices = seen.values.filter { it.pingMs != null || it.mdns != null || it.nb != null || it.upnp != null || it.ip == link.ip || it.ip == link.gateway }
+            val devices = seen.values.filter { it.pingMs != null || it.mdns != null || it.nb != null || it.upnp != null ||
+                it.tp != null || it.ip == link.ip || it.ip == link.gateway }
                 .map { toDevice(it, now) }
                 .sortedBy { Subnet.sortKey(it.ip) }
             Result(devices, routerUdn, routerName, upnpGateway, routerAnnouncers.size, Lan.vpnBlocks)
@@ -160,24 +167,25 @@ class Discovery(private val context: Context, private val link: Link) {
     private fun sameNet(ip: String) = Subnet.sameNetwork(ip, link.ip, maxOf(link.prefix, 16))
 
     private fun toDevice(s: Seen, now: Long): Device {
-        val mac = s.nb?.mac
+        val mac = s.nb?.mac ?: s.tp?.mac
         val udn = s.upnp?.udn
         val host = s.mdns?.hostname
         val self = s.ip == link.ip
         val gateway = s.ip == link.gateway
-        val name = s.mdns?.friendly ?: s.upnp?.friendlyName ?: s.nb?.name ?: s.routerName
+        val name = s.tp?.alias ?: s.mdns?.friendly ?: s.upnp?.friendlyName ?: s.nb?.name ?: s.routerName
             ?: s.mdns?.hostname?.let { Dns.cleanHost(it, s.ip) } ?: s.rdns?.let { Dns.cleanHost(it, s.ip) } ?: s.httpTitle
             ?: s.httpRealm ?: Classifier.certLabel(s.certName)
-        val model = s.mdns?.model ?: listOfNotNull(s.upnp?.modelName, s.upnp?.modelNumber).joinToString(" ").ifBlank { null }
+        val model = s.tp?.model ?: s.mdns?.model ?: listOfNotNull(s.upnp?.modelName, s.upnp?.modelNumber).joinToString(" ").ifBlank { null }
         val vendor = Classifier.vendor(mac) ?: s.upnp?.manufacturer ?: Classifier.makerFrom(listOf(s.certName, s.httpServer, s.httpRealm, s.httpTitle))
         val services = s.mdns?.services?.toList() ?: emptyList()
         val type = Classifier.type(
             listOf(name, host, model, vendor, s.rdns, s.routerName, s.httpTitle, s.httpServer, s.upnp?.manufacturer,
-                s.upnp?.deviceType, s.nb?.name, s.httpRealm, s.certName, if (self) "android phone" else null),
+                s.upnp?.deviceType, s.nb?.name, s.httpRealm, s.certName, s.tp?.type, s.tp?.model,
+                if (self) "android phone" else null),
             services, s.ports, s.upnp?.deviceType, isGateway = gateway,
         )
         // Answers ping and nothing else, no name anywhere: almost always a phone or tablet in power saving.
-        val onlyPing = type == DeviceType.UNKNOWN && !self && !gateway && s.ports.isEmpty() && name == null && host == null &&
+        val onlyPing = type == DeviceType.UNKNOWN && !self && !gateway && s.ports.isEmpty() && name == null && host == null && s.tp == null &&
             s.mdns == null && s.nb == null && s.upnp == null && s.httpCode == null && s.certName == null && s.pingMs != null
         return Device(
             guessed = onlyPing,
@@ -331,6 +339,31 @@ class Discovery(private val context: Context, private val link: Link) {
         s.certName = listOfNotNull(part("CN"), part("O"), part("OU"))
             .filter { v -> v.isNotBlank() && v != s.ip && !v.equals("localhost", true) }
             .distinct().joinToString(" · ").take(100).ifBlank { null }
+    }
+
+    /** TP-Link Kasa (9999) and Tapo (20002) broadcast discovery: model, type, MAC and the user's own name. */
+    private suspend fun tplink(ms: Long): Map<String, TpLinkCodec.Info> = withContext(Dispatchers.IO) {
+        val out = ConcurrentHashMap<String, TpLinkCodec.Info>()
+        val bcast = Subnet.toInt(link.ip)?.let { Subnet.toIp(it or Subnet.mask(link.prefix).inv()) } ?: return@withContext out
+        coroutineScope {
+            listOf(9999, 20002).map { port ->
+                async {
+                    val sock = runCatching { DatagramSocket().also { Lan.bind(link.network, it); it.broadcast = true } }.getOrNull() ?: return@async
+                    try {
+                        val msg = if (port == 9999) TpLinkCodec.kasaEncrypt(TpLinkCodec.KASA_QUERY) else TpLinkCodec.TAPO_QUERY
+                        repeat(2) { runCatching { sock.send(DatagramPacket(msg, msg.size, InetAddress.getByName(bcast), port)) } }
+                        readAll(sock, ms) { p, n, from ->
+                            if (from == null) return@readAll
+                            val info = if (port == 9999) TpLinkCodec.parseKasa(TpLinkCodec.kasaDecrypt(p, n)) else TpLinkCodec.parseTapo(p, n)
+                            if (info != null) out[from] = info
+                        }
+                    } finally {
+                        sock.close()
+                    }
+                }
+            }.awaitAll()
+        }
+        out
     }
 
     /** NetBIOS asked again, directly, of a machine that has Windows file sharing open. */

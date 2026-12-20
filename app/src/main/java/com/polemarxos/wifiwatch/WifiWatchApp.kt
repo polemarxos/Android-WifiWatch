@@ -12,6 +12,7 @@ class WifiWatchApp : Application() {
         DebugLog.init(this)
         Prefs.init(this)
         Store.init(this)
+        Thread { runCatching { assets.open("oui.gz").use { com.polemarxos.wifiwatch.core.Oui.load(it) } } }.start()
         Notifier.channels(this)
         // Re-checked at every start: if notifications are off (or Android blocks them), no background work stays scheduled.
         Watch.apply(this)

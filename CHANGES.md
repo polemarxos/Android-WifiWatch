@@ -1,5 +1,10 @@
 # Changes
 
+## 1.3.0
+- Full list of about 40 000 makers from the MAC address
+- TP-Link Kasa and Tapo devices are found with their model and the name you gave them in the app
+- Devices with a TP-Link certificate are shown as TP-Link smart-home devices
+
 ## 1.2.0
 - Reads the certificate of devices that only answer on HTTPS: it often names the maker or model
 - Reads the login name of web pages (cameras and printers put their model there) and follows a redirect on the same device

@@ -66,6 +66,7 @@ class WatchWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
         Prefs.init(ctx)
         Store.init(ctx)
         DebugLog.init(ctx)
+        runCatching { ctx.assets.open("oui.gz").use { com.polemarxos.wifiwatch.core.Oui.load(it) } }
         val s = Prefs.current()
         val link = Lan.current(ctx)
         val profile = if (link != null) Scans.currentProfile(ctx) else null

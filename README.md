@@ -12,6 +12,8 @@ Shows who is on your Wi-Fi. WifiWatch finds every device on the network, tells y
 
 ## Features
 - **Device list**: IP, name, maker, model and type (phone, computer, TV, printer, camera, console, smart home…), found with ping, TCP, mDNS (also asked of each device directly), UPnP/SSDP, NetBIOS, the router's own DNS names, identifying ports and web page titles
+- **TP-Link Kasa / Tapo**: model and the name you gave the device
+- **Maker from MAC** (about 40 000 makers)
 - **Your labels**: rename a device, change its type, mark it as **trusted**
 - **Tools for each device**: port scan (56 common ports), ping, traceroute, **Wake-on-LAN**
 - **Network map**: the router in the middle, trusted devices in blue, unknown ones in orange

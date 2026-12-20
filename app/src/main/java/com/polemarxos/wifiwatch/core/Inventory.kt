@@ -9,7 +9,8 @@ package com.polemarxos.wifiwatch.core
  */
 object Inventory {
     fun keyFor(mac: String?, udn: String?, mdnsHost: String?, netbios: String?, rdns: String?, ip: String): String = when {
-        mac != null && Subnet.isMac(mac) && !Classifier.isRandomMac(Subnet.normMac(mac)) -> "mac:${Subnet.normMac(mac)}"
+        // Private (random) MACs are stable per network on Android and iOS, so they still identify a device here.
+        mac != null && Subnet.isMac(mac) -> "mac:${Subnet.normMac(mac)}"
         !udn.isNullOrBlank() -> "upnp:${udn.lowercase()}"
         !mdnsHost.isNullOrBlank() -> "mdns:${mdnsHost.lowercase()}"
         !netbios.isNullOrBlank() -> "nb:${netbios.lowercase()}"

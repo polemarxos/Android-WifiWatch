@@ -6,6 +6,7 @@ import com.polemarxos.wifiwatch.core.Csv
 import com.polemarxos.wifiwatch.core.Device
 import com.polemarxos.wifiwatch.core.DeviceType
 import com.polemarxos.wifiwatch.core.Dns
+import com.polemarxos.wifiwatch.core.TpLinkCodec
 import com.polemarxos.wifiwatch.core.Inventory
 import com.polemarxos.wifiwatch.core.NetBiosCodec
 import com.polemarxos.wifiwatch.core.NetworkId
@@ -178,6 +179,29 @@ class CoreTests {
         assertFalse(r.devices[0].guessed)
     }
 
+    @Test fun tplinkDiscovery() {
+        val json = """{"system":{"get_sysinfo":{"alias":"Σαλόνι","model":"HS110(EU)","type":"IOT.SMARTPLUGSWITCH","mac":"50:C7:BF:00:11:22"}}}"""
+        val enc = TpLinkCodec.kasaEncrypt(json)
+        assertEquals(json, TpLinkCodec.kasaDecrypt(enc))
+        val k = TpLinkCodec.parseKasa(json)!!
+        assertEquals("Σαλόνι", k.alias); assertEquals("HS110(EU)", k.model); assertEquals("50:C7:BF:00:11:22", k.mac)
+        val tapo = ByteArray(16) + """{"result":{"device_type":"SMART.TAPOPLUG","device_model":"P110(EU)","mac":"AC-84-C6-01-02-03"},"error_code":0}""".toByteArray()
+        val t = TpLinkCodec.parseTapo(tapo)!!
+        assertEquals("P110(EU)", t.model); assertEquals("AC:84:C6:01:02:03", t.mac)
+        assertEquals(DeviceType.IOT, Classifier.type(listOf(t.type, t.model), emptyList(), emptyList()))
+        assertEquals(16, TpLinkCodec.TAPO_QUERY.size)
+        assertEquals("TP-Link", Classifier.makerFrom(listOf("TPRI-DEVICE · TPRI")))
+        assertEquals(DeviceType.IOT, Classifier.type(listOf("TPRI-DEVICE · TPRI"), emptyList(), listOf(443)))
+    }
+
+    @Test fun fullMakerTable() {
+        java.io.File("src/main/assets/oui.gz").inputStream().use { com.polemarxos.wifiwatch.core.Oui.load(it) }
+        assertEquals("Xiaomi", Classifier.vendor("28:6C:07:01:02:03"))
+        assertEquals("Samsung", Classifier.vendor("00:16:6C:01:02:03")) // short table
+        assertTrue((com.polemarxos.wifiwatch.core.Oui.lookup("F0:9F:C2:00:00:00") ?: "").isNotEmpty())
+        assertNull(Classifier.vendor("DA:11:22:33:44:55")) // private MAC: no maker
+    }
+
     // ---- NetBIOS ----
 
     @Test fun netbiosStatus() {
@@ -218,7 +242,9 @@ class CoreTests {
 
     @Test fun identityPrefersStrongNames() {
         assertEquals("mac:3C:52:82:01:02:03", Inventory.keyFor("3c:52:82:01:02:03", "uuid:x", "pc", "PC", null, "1.2.3.4"))
-        assertEquals("upnp:uuid:x", Inventory.keyFor("DA:00:00:00:00:01", "uuid:X", "pc", null, null, "1.2.3.4"))
+        // private MACs are stable per network, so they identify the device too
+        assertEquals("mac:DA:00:00:00:00:01", Inventory.keyFor("DA:00:00:00:00:01", "uuid:X", "pc", null, null, "1.2.3.4"))
+        assertEquals("upnp:uuid:x", Inventory.keyFor(null, "uuid:X", "pc", null, null, "1.2.3.4"))
         assertEquals("mdns:iphone", Inventory.keyFor(null, null, "iPhone", null, null, "1.2.3.4"))
         assertEquals("ip:1.2.3.4", Inventory.keyFor(null, null, null, null, "1.2.3.4", "1.2.3.4"))
     }
