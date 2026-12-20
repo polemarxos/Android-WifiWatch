@@ -66,18 +66,31 @@ jobs:
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           tag="v$VERSION"
-          if gh release view "$tag" >/dev/null 2>&1; then
+          find() { gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.tag_name==\"$tag\") | [.id, .draft] | @tsv" | head -1; }
+          rel=$(find)
+          if [ -n "$rel" ] && [ "$(printf '%s' "$rel" | cut -f2)" = "false" ]; then
             echo "$tag is already released – nothing to do"
             exit 0
           fi
-          awk -v v="$VERSION" '
-            /^## / { if (found) exit; if ($2 == v) { found=1; next } }
-            found { print }
-          ' CHANGES.md > notes.md
-          sed -i '1i ## What'"'"'s new' notes.md
-          printf '\nNeeds Android 10 or newer. Once installed, the app finds and installs new versions by itself.\n' >> notes.md
-          gh release create "$tag" --target "$GITHUB_SHA" --title "WifiWatch $VERSION" \
-            --notes-file notes.md --draft dist/WifiWatch.apk dist/SHA256SUMS.txt
-          id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.tag_name==\"$tag\") | .id")
+          if [ -z "$rel" ]; then
+            awk -v v="$VERSION" '
+              /^## / { if (found) exit; if ($2 == v) { found=1; next } }
+              found { print }
+            ' CHANGES.md > notes.md
+            sed -i '1i ## What'"'"'s new' notes.md
+            printf '\nNeeds Android 10 or newer. Once installed, the app finds and installs new versions by itself.\n' >> notes.md
+            gh release create "$tag" --target "$GITHUB_SHA" --title "WifiWatch $VERSION" \
+              --notes-file notes.md --draft dist/WifiWatch.apk dist/SHA256SUMS.txt
+          else
+            echo "Found an unpublished draft of $tag – publishing it"
+          fi
+          # The new draft can take a few seconds to show up in the API.
+          id=""
+          for i in $(seq 1 20); do
+            id=$(find | cut -f1)
+            [ -n "$id" ] && break
+            sleep 3
+          done
+          [ -n "$id" ] || { echo "Draft $tag not found"; exit 1; }
           gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -F draft=false -f make_latest=true >/dev/null
           echo "Published $tag"
