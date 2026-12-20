@@ -38,8 +38,15 @@ object Tools {
 
     data class PingResult(val sent: Int, val received: Int, val minMs: Double?, val avgMs: Double?, val maxMs: Double?, val lines: List<String>)
 
-    suspend fun ping(ip: String, count: Int = 4): PingResult = withContext(Dispatchers.IO) {
-        val lines = run(listOf("/system/bin/ping", "-c", count.toString(), "-W", "2", ip), (count * 3 + 3).toLong())
+    /** ping through [iface] (the Wi-Fi interface) so it works with a VPN on. */
+    private fun pingCmd(iface: String?, vararg args: String) =
+        listOf("/system/bin/ping") + (if (iface != null) listOf("-I", iface) else emptyList()) + args
+
+    suspend fun ping(ip: String, count: Int = 4, iface: String? = null): PingResult = withContext(Dispatchers.IO) {
+        var lines = run(pingCmd(iface, "-c", count.toString(), "-W", "2", ip), (count * 3 + 3).toLong())
+        if (iface != null && lines.any { it.contains("unknown iface", true) || it.contains("SO_BINDTODEVICE", true) }) {
+            lines = run(pingCmd(null, "-c", count.toString(), "-W", "2", ip), (count * 3 + 3).toLong())
+        }
         val times = lines.mapNotNull { Regex("time[=<]([0-9.]+)").find(it)?.groupValues?.get(1)?.toDoubleOrNull() }
         PingResult(count, times.size, times.minOrNull(), times.takeIf { it.isNotEmpty() }?.average(), times.maxOrNull(), lines)
     }
@@ -47,11 +54,11 @@ object Tools {
     data class Hop(val ttl: Int, val ip: String?, val ms: Double?)
 
     /** Traceroute with ping's TTL option. [onHop] gets each hop as it comes. */
-    suspend fun traceroute(target: String, maxHops: Int = 20, onHop: (Hop) -> Unit = {}): List<Hop> = withContext(Dispatchers.IO) {
+    suspend fun traceroute(target: String, maxHops: Int = 20, iface: String? = null, onHop: (Hop) -> Unit = {}): List<Hop> = withContext(Dispatchers.IO) {
         val hops = ArrayList<Hop>()
         for (ttl in 1..maxHops) {
             val t0 = System.nanoTime()
-            val lines = run(listOf("/system/bin/ping", "-c", "1", "-t", ttl.toString(), "-W", "2", target), 5)
+            val lines = run(pingCmd(iface, "-c", "1", "-t", ttl.toString(), "-W", "2", target), 5)
             val ms = (System.nanoTime() - t0) / 1e6
             val from = lines.firstNotNullOfOrNull { Regex("[Ff]rom ([0-9.]+)").find(it)?.groupValues?.get(1) }
             val reply = lines.firstNotNullOfOrNull { Regex("bytes from ([0-9.]+)").find(it)?.groupValues?.get(1) }
@@ -65,7 +72,8 @@ object Tools {
     }
 
     /** Only the first hop: who answers when a packet leaves the phone. Used by the interception check. */
-    suspend fun firstHop(target: String = "1.1.1.1"): String? = traceroute(target, maxHops = 1).firstOrNull()?.ip
+    suspend fun firstHop(target: String = "1.1.1.1", iface: String? = null): String? =
+        traceroute(target, maxHops = 1, iface = iface).firstOrNull()?.ip
 
     suspend fun wakeOnLan(network: Network?, mac: String, ip: String?, prefix: Int): Boolean = withContext(Dispatchers.IO) {
         if (!Subnet.isMac(mac)) return@withContext false

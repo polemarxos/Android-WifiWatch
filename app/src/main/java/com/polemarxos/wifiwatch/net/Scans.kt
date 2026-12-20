@@ -18,6 +18,7 @@ object Scans {
     suspend fun scan(context: Context, light: Boolean, progress: (Float) -> Unit = {}): Outcome? {
         val link = Lan.current(context) ?: return null
         val t0 = System.currentTimeMillis()
+        DebugLog.log("link ${link.iface} ${link.ip}/${link.prefix} gw ${link.gateway} dns ${link.dns} vpn=${link.vpnActive}")
         val r = try {
             Discovery(context, link).run(light, progress)
         } catch (e: Exception) {
@@ -79,8 +80,8 @@ object Scans {
         val ports = Tools.openPorts(link.network, link.gateway, portsToCheck) { progress(0.55f + it * 0.25f) }
         val server = Tools.httpServer(link.network, link.gateway)
         progress(0.85f)
-        val hop = Tools.firstHop()
-        val ping = Tools.ping(link.gateway, 3).avgMs?.toInt()
+        val hop = Tools.firstHop(iface = link.iface)
+        val ping = Tools.ping(link.gateway, 3, link.iface).avgMs?.toInt()
         progress(1f)
         val now = Security.Snapshot(disc.routerUdn, ports, server, link.dns)
         val snap = saved?.takeIf { it.routerPorts.isNotEmpty() || it.routerServer != null || it.routerUdn != null }

@@ -34,6 +34,7 @@ Shows who is on your Wi-Fi. WifiWatch finds every device on the network, tells y
 ## Limits (Android, no root)
 - Android 10+ does not let apps read other devices' MAC addresses, so devices are recognised by name (mDNS, UPnP, NetBIOS). Windows PCs usually give their MAC through NetBIOS. Devices that answer nothing show only their IP.
 - The interception check cannot read the ARP table, so it shows warnings, not proof.
+- With a VPN on, WifiWatch scans the Wi-Fi under it. If the VPN is set to *Block connections without VPN*, Android may block the scan; turn that off or exclude WifiWatch from the VPN.
 
 ## Xiaomi / HyperOS
 For notifications to arrive, turn on **Autostart** and set **Battery saver → No restrictions** (buttons in Settings).

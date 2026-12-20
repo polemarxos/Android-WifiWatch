@@ -3,6 +3,7 @@ package com.polemarxos.wifiwatch.data
 import android.content.Context
 import com.polemarxos.wifiwatch.core.Device
 import com.polemarxos.wifiwatch.core.NetworkProfile
+import com.polemarxos.wifiwatch.core.Subnet
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
@@ -23,6 +24,12 @@ object Store {
             val a = JSONArray(f.readText())
             (0 until a.length()).map { NetworkProfile.fromJson(a.getJSONObject(it)) }
         }.getOrDefault(emptyList())
+        // 1.0.0 could save the VPN tunnel as a network ("Wi-Fi 0.0.0.0"); drop it.
+        val bad = state.value.filter { !Subnet.usableGateway(it.gatewayIp) }
+        if (bad.isNotEmpty()) {
+            state.value = state.value - bad.toSet()
+            save()
+        }
     }
 
     fun get(id: String): NetworkProfile? = state.value.firstOrNull { it.id == id }

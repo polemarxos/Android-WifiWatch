@@ -27,6 +27,7 @@ import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.MulticastSocket
+import java.net.NetworkInterface
 import java.net.Socket
 import java.net.SocketTimeoutException
 import java.net.URL
@@ -127,6 +128,8 @@ class Discovery(private val context: Context, private val link: Link) {
         }
     }
 
+    private val wifiInterface: NetworkInterface? = link.iface?.let { runCatching { NetworkInterface.getByName(it) }.getOrNull() }
+
     private fun sameNet(ip: String) = Subnet.sameNetwork(ip, link.ip, maxOf(link.prefix, 16))
 
     private fun toDevice(s: Seen, now: Long): Device {
@@ -156,7 +159,8 @@ class Discovery(private val context: Context, private val link: Link) {
         val t0 = System.nanoTime()
         val timeout = if (light) 250 else 350
         try {
-            if (InetAddress.getByName(ip).isReachable(timeout)) return ((System.nanoTime() - t0) / 1_000_000).toInt()
+            // Through the Wi-Fi interface itself, so a VPN cannot swallow the ping.
+            if (InetAddress.getByName(ip).isReachable(wifiInterface, 0, timeout)) return ((System.nanoTime() - t0) / 1_000_000).toInt()
         } catch (_: Exception) {
         }
         val ports = if (light) Ports.DISCOVERY.take(5) else Ports.DISCOVERY
@@ -183,7 +187,11 @@ class Discovery(private val context: Context, private val link: Link) {
         runCatching { DatagramSocket().also { link.network?.bindSocket(it); sockets += it } }
             .onFailure { DebugLog.error("mDNS socket", it) }
         runCatching {
-            MulticastSocket(5353).also { m -> m.joinGroup(group); sockets += m }
+            MulticastSocket(5353).also { m ->
+                wifiInterface?.let { ni -> m.networkInterface = ni }
+                m.joinGroup(java.net.InetSocketAddress(group, 5353), wifiInterface)
+                sockets += m
+            }
         }
         try {
             sockets.firstOrNull()?.let { s ->

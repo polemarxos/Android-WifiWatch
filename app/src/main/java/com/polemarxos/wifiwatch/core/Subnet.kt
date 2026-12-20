@@ -48,6 +48,13 @@ object Subnet {
     /** Sort key so 192.168.1.9 comes before 192.168.1.10. */
     fun sortKey(ip: String): Long = toInt(ip)?.toLong()?.and(0xFFFFFFFFL) ?: Long.MAX_VALUE
 
+    /** A real router address: not 0.0.0.0, not a broadcast or multicast address. */
+    fun usableGateway(ip: String): Boolean {
+        val v = toInt(ip) ?: return false
+        val first = v ushr 24 and 255
+        return v != 0 && first != 0 && first < 224 && ip != "255.255.255.255"
+    }
+
     fun isMac(s: String?): Boolean = s != null && Regex("^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$").matches(s.trim())
 
     fun normMac(s: String): String = s.trim().replace('-', ':').uppercase()

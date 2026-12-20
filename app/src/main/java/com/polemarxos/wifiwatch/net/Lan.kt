@@ -6,6 +6,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiInfo
 import android.os.Build
+import com.polemarxos.wifiwatch.core.Subnet
 import java.net.Inet4Address
 
 /** The Wi-Fi link the phone is on right now. */
@@ -17,28 +18,44 @@ data class Link(
     val dns: List<String>,
     /** OPEN, WEP, WPA2, WPA3, ENTERPRISE or null when Android does not say. */
     val security: String?,
+    /** Wi-Fi interface (e.g. wlan0), used to send ping/ICMP past a VPN. */
+    val iface: String? = null,
+    val vpnActive: Boolean = false,
 )
 
 object Lan {
-    /** null when not on Wi-Fi (mobile data, no network, or Wi-Fi without IPv4). */
+    /**
+     * null when not on Wi-Fi (mobile data, no network, or Wi-Fi without IPv4).
+     * With a VPN on (e.g. Aspida's WireGuard) Android reports the VPN as a Wi-Fi network too; it is skipped,
+     * because its address is the tunnel's and it has no real gateway.
+     */
+    @Suppress("DEPRECATION")
     fun current(context: Context): Link? {
         val cm = context.getSystemService(ConnectivityManager::class.java) ?: return null
-        val wifi = cm.allNetworksCompat().firstOrNull { n ->
-            cm.getNetworkCapabilities(n)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
-        } ?: return null
-        val lp = cm.getLinkProperties(wifi) ?: return null
-        val addr = lp.linkAddresses.firstOrNull { it.address is Inet4Address } ?: return null
-        val gw = lp.routes.firstOrNull { it.isDefaultRoute && it.gateway is Inet4Address }?.gateway?.hostAddress
-            ?: return null
-        val dns = lp.dnsServers.filterIsInstance<Inet4Address>().mapNotNull { it.hostAddress }
-        return Link(wifi, addr.address.hostAddress ?: return null, addr.prefixLength, gw, dns, security(cm, wifi))
+        var vpn = false
+        for (n in cm.allNetworks) {
+            val caps = cm.getNetworkCapabilities(n) ?: continue
+            if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) ||
+                !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+            ) {
+                vpn = true
+                continue
+            }
+            if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) continue
+            val lp = cm.getLinkProperties(n) ?: continue
+            val addr = lp.linkAddresses.firstOrNull { it.address is Inet4Address } ?: continue
+            val ip = addr.address.hostAddress ?: continue
+            val gw = lp.routes.firstOrNull { it.isDefaultRoute && it.gateway is Inet4Address }?.gateway?.hostAddress
+                ?.takeIf { Subnet.usableGateway(it) } ?: continue
+            val dns = lp.dnsServers.filterIsInstance<Inet4Address>().mapNotNull { it.hostAddress }
+            return Link(n, ip, addr.prefixLength, gw, dns, security(cm, n), lp.interfaceName, vpn || hasVpn(cm))
+        }
+        return null
     }
 
     @Suppress("DEPRECATION")
-    private fun ConnectivityManager.allNetworksCompat(): List<Network> {
-        // The active network may be a VPN (e.g. WireGuard); we want the Wi-Fi underneath it.
-        val active = activeNetwork
-        return listOfNotNull(active) + allNetworks.filter { it != active }
+    private fun hasVpn(cm: ConnectivityManager) = cm.allNetworks.any {
+        cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
     }
 
     private fun security(cm: ConnectivityManager, n: Network): String? {

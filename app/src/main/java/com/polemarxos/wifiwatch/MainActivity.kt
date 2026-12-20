@@ -234,13 +234,13 @@ class MainActivity : AppCompatActivity(), Actions {
 
     override fun ping(device: Device) = tool(device) {
         ToolUi.run = ToolRun.Ping(null)
-        ToolUi.run = ToolRun.Ping(Tools.ping(device.ip))
+        ToolUi.run = ToolRun.Ping(Tools.ping(device.ip, iface = Lan.current(this)?.iface))
     }
 
     override fun traceroute(device: Device) = tool(device) {
         val hops = ArrayList<Tools.Hop>()
         ToolUi.run = ToolRun.Trace(emptyList(), false)
-        Tools.traceroute(device.ip) { h -> hops += h; ToolUi.run = ToolRun.Trace(hops.toList(), false) }
+        Tools.traceroute(device.ip, iface = Lan.current(this)?.iface) { h -> hops += h; ToolUi.run = ToolRun.Trace(hops.toList(), false) }
         ToolUi.run = ToolRun.Trace(hops.toList(), true)
     }
 

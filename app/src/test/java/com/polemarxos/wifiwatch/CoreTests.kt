@@ -80,6 +80,15 @@ class CoreTests {
         assertTrue(Subnet.sortKey("192.168.1.200") < Subnet.sortKey("200.1.1.1"))
     }
 
+    @Test fun vpnTunnelIsNotARouter() {
+        assertFalse(Subnet.usableGateway("0.0.0.0"))
+        assertFalse(Subnet.usableGateway("255.255.255.255"))
+        assertFalse(Subnet.usableGateway("224.0.0.1"))
+        assertFalse(Subnet.usableGateway("nonsense"))
+        assertTrue(Subnet.usableGateway("192.168.1.1"))
+        assertTrue(Subnet.usableGateway("10.0.0.138"))
+    }
+
     @Test fun macHelpers() {
         assertTrue(Subnet.isMac("aa-bb-cc-dd-ee-ff"))
         assertFalse(Subnet.isMac("aa:bb:cc"))
