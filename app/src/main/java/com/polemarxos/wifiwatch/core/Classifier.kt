@@ -22,23 +22,26 @@ object Classifier {
                     "lg tv", "samsung tv", "tizen", "webos", "philips tv", "tcl", "hisense") -> DeviceType.TV
             s.contains("_ipp") || s.contains("_printer") || s.contains("_pdl-datastream") || 9100 in ports || 631 in ports ||
                 has("printer", "laserjet", "deskjet", "officejet", "epson", "brother", "canon mf", "pixma") -> DeviceType.PRINTER
-            has("ipcam", "camera", "hikvision", "dahua", "reolink", "ezviz", "tapo c", "imou", "wyze", "doorbell") ||
+            has("ipcam", "camera", "hikvision", "dahua", "reolink", "ezviz", "tapo c", "imou", "wyze", "doorbell", "dvr", "nvr", "webcam") ||
                 554 in ports || 8554 in ports -> DeviceType.CAMERA
             has("playstation", "ps4", "ps5", "xbox", "nintendo") -> DeviceType.CONSOLE
+            8008 in ports && 8009 in ports -> DeviceType.TV
             s.contains("_sonos") || s.contains("_spotify-connect") || s.contains("_raop") && !s.contains("_airplay") ||
                 has("sonos", "echo", "alexa", "homepod", "nest audio", "nest mini", "google home", "speaker", "jbl", "bose") -> DeviceType.SPEAKER
             has("synology", "diskstation", "qnap", "nas", "truenas", "unraid") || 5001 in ports -> DeviceType.NAS
             has("watch") -> DeviceType.WATCH
             has("ipad", "tablet", "galaxy tab", "pad ") -> DeviceType.TABLET
-            has("iphone", "android", "galaxy", "pixel", "xiaomi", "redmi", "poco", "oneplus", "huawei", "oppo", "vivo", "realme",
+            has("iphone", "android", "galaxy", "redmi-", "mi-", "sm-", "moto", "honor", "nothing-phone", "pixel", "xiaomi", "redmi", "poco", "oneplus", "huawei", "oppo", "vivo", "realme",
                 "phone", "motorola", "nokia") || 62078 in ports || s.contains("_companion-link") && !has("mac") -> DeviceType.PHONE
             has("router", "gateway", "fritz", "tp-link", "archer", "zte", "huawei hg", "speedport", "vodafone", "cosmote",
                 "nova", "openwrt", "mikrotik", "unifi", "access point", "deco", "mesh") -> DeviceType.ROUTER
             s.contains("_hap") || s.contains("_homekit") || s.contains("_hue") || s.contains("_matter") ||
                 has("esp_", "esp-", "esp32", "esp8266", "tasmota", "shelly", "sonoff", "tuya", "hue", "bulb", "plug", "thermostat", "vacuum", "roborock",
-                    "dreame", "yeelight", "home assistant") || 1883 in ports -> DeviceType.IOT
+                    "dreame", "yeelight", "home assistant", "goahead", "boa/", "lwip", "espressif", "broadlink", "ewelink",
+                "smartthings", "air conditioner", "airpurifier", "washer") || 1883 in ports || 8123 in ports -> DeviceType.IOT
             s.contains("_smb") || s.contains("_workstation") || s.contains("_rdlink") || 445 in ports || 3389 in ports ||
-                139 in ports || has("desktop", "laptop", "macbook", "imac", "-pc", "pc-", "windows", "thinkpad", "ubuntu") ->
+                139 in ports || 548 in ports || has("desktop", "laptop", "macbook", "imac", "mac-mini", "-pc", "pc-", "windows",
+                    "thinkpad", "ubuntu", "debian", "fedora", "raspberry", "raspberrypi") ->
                 DeviceType.COMPUTER
             else -> DeviceType.UNKNOWN
         }

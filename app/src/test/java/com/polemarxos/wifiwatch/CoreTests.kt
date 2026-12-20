@@ -140,6 +140,26 @@ class CoreTests {
         assertTrue(Dns.parse(q.copyOf(q.size - 3)).isEmpty())
     }
 
+    @Test fun routerDnsNames() {
+        // answer from the router's DNS: 2.1.168.192.in-addr.arpa PTR Galaxy-A54.lan
+        val out = ByteArrayOutputStream()
+        u16(out, 0x1234); u16(out, 0x8180); u16(out, 1); u16(out, 1); u16(out, 0); u16(out, 0)
+        name(out, "2.1.168.192.in-addr.arpa"); u16(out, Dns.PTR); u16(out, 1)
+        rr(out, "2.1.168.192.in-addr.arpa", Dns.PTR, ByteArrayOutputStream().also { name(it, "Galaxy-A54.lan") }.toByteArray())
+        assertEquals("Galaxy-A54", Dns.ptrName(Dns.parse(out.toByteArray()), "192.168.1.2"))
+        assertEquals("2.1.168.192.in-addr.arpa", Dns.reverseName("192.168.1.2"))
+        assertEquals("DESKTOP-ABC", Dns.cleanHost("DESKTOP-ABC.fritz.box.", "192.168.1.5"))
+        assertNull(Dns.cleanHost("192-168-1-5.home", "192.168.1.5"))
+        assertNull(Dns.cleanHost("host-192-168-1-5.lan", "192.168.1.5"))
+        val q = Dns.query(listOf("x.in-addr.arpa"), unicastReply = false, id = 7, recursion = true)
+        assertEquals(7, q[1].toInt())
+        assertEquals(1, q[2].toInt()) // RD
+        assertEquals(DeviceType.PHONE, Classifier.type(listOf("Galaxy-A54"), emptyList(), emptyList()))
+        assertEquals(DeviceType.TV, Classifier.type(listOf(null), emptyList(), listOf(8008, 8009)))
+        assertEquals(DeviceType.CAMERA, Classifier.type(listOf("NVR Login"), emptyList(), listOf(80)))
+        assertEquals(DeviceType.IOT, Classifier.type(listOf("GoAhead-Webs"), emptyList(), listOf(80)))
+    }
+
     // ---- NetBIOS ----
 
     @Test fun netbiosStatus() {

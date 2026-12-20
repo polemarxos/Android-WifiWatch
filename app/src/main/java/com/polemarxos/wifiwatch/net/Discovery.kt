@@ -54,6 +54,10 @@ class Discovery(private val context: Context, private val link: Link) {
         var nb: NetBiosCodec.Info? = null,
         var upnp: Ssdp.Description? = null,
         var rdns: String? = null,
+        /** Name the router's DNS gives for this address (from DHCP). */
+        var routerName: String? = null,
+        var httpTitle: String? = null,
+        var httpServer: String? = null,
         val ports: MutableSet<Int> = sortedSetOf(),
     )
 
@@ -115,10 +119,19 @@ class Discovery(private val context: Context, private val link: Link) {
                 }
             at(link.ip)
             at(link.gateway)
-            if (!light) {
-                coroutineScope {
-                    seen.values.map { s -> async { s.rdns = reverse(s.ip) } }.awaitAll()
-                }
+            // Ask the router and each device who it is.
+            val alive = seen.values.filter { it.ip != link.ip && (it.pingMs != null || it.mdns != null || it.nb != null || it.upnp != null || it.ip == link.gateway) }
+            val idGate = Semaphore(if (light) 8 else 16)
+            var idDone = 0
+            coroutineScope {
+                alive.map { s ->
+                    async {
+                        idGate.withPermit {
+                            identify(s, light)
+                            synchronized(this@Discovery) { idDone++; progress(0.9f + 0.1f * idDone / alive.size.coerceAtLeast(1)) }
+                        }
+                    }
+                }.awaitAll()
             }
             progress(1f)
             val now = System.currentTimeMillis()
@@ -141,20 +154,113 @@ class Discovery(private val context: Context, private val link: Link) {
         val host = s.mdns?.hostname
         val self = s.ip == link.ip
         val gateway = s.ip == link.gateway
-        val name = s.mdns?.friendly ?: s.upnp?.friendlyName ?: s.nb?.name
+        val name = s.mdns?.friendly ?: s.upnp?.friendlyName ?: s.nb?.name ?: s.routerName
+            ?: s.mdns?.hostname?.let { Dns.cleanHost(it, s.ip) } ?: s.rdns?.let { Dns.cleanHost(it, s.ip) } ?: s.httpTitle
         val model = s.mdns?.model ?: listOfNotNull(s.upnp?.modelName, s.upnp?.modelNumber).joinToString(" ").ifBlank { null }
         val vendor = Classifier.vendor(mac) ?: s.upnp?.manufacturer
         val services = s.mdns?.services?.toList() ?: emptyList()
         val type = Classifier.type(
-            listOf(name, host, model, vendor, s.rdns, s.upnp?.manufacturer, if (self) "android phone" else null),
+            listOf(name, host, model, vendor, s.rdns, s.routerName, s.httpTitle, s.httpServer, s.upnp?.manufacturer,
+                s.upnp?.deviceType, s.nb?.name, if (self) "android phone" else null),
             services, s.ports, s.upnp?.deviceType, isGateway = gateway,
         )
         return Device(
-            key = if (self) "self" else Inventory.keyFor(mac, udn, host, s.nb?.name, s.rdns, s.ip),
+            key = if (self) "self" else Inventory.keyFor(mac, udn, host, s.nb?.name, s.routerName ?: s.rdns, s.ip),
             ip = s.ip, name = name, hostname = host ?: s.rdns?.takeIf { it != s.ip }, vendor = vendor, model = model,
-            mac = mac, type = type, services = services, pingMs = s.pingMs,
+            mac = mac, type = type, services = services, openPorts = s.ports.toList(), pingMs = s.pingMs,
             firstSeen = now, lastSeen = now, isSelf = self, isGateway = gateway, online = true,
         )
+    }
+
+    /** Ports that tell what a device is. */
+    private val ID_PORTS = listOf(22, 80, 139, 443, 445, 515, 548, 554, 631, 1883, 3389, 5000, 5001, 5555, 7000, 8008, 8009,
+        8080, 8123, 8443, 8554, 9100, 32400, 49152, 62078)
+
+    private suspend fun identify(s: Seen, light: Boolean) = coroutineScope {
+        val dnsJob = async { routerDns(s.ip) }
+        val mdnsJob = async { if (s.mdns?.hostname == null) mdnsUnicast(s.ip) else null }
+        if (!light) {
+            val open = ID_PORTS.map { port -> async { if (tcp(link.network, s.ip, port, 400) == Tcp.OPEN) port else null } }
+                .awaitAll().filterNotNull()
+            s.ports += open
+            val web = listOf(80, 8080).firstOrNull { it in open }
+            if (web != null) httpInfo(s, web)
+            if (s.routerName == null) s.rdns = reverse(s.ip)
+        }
+        s.routerName = dnsJob.await()
+        mdnsJob.await()?.let { h ->
+            val cur = s.mdns
+            if (cur == null) s.mdns = h else {
+                if (cur.hostname == null) cur.hostname = h.hostname
+                cur.services += h.services
+            }
+        }
+    }
+
+    /** PTR query straight to the router's DNS (and any DNS server inside this network): routers know their DHCP names. */
+    private fun routerDns(ip: String): String? {
+        val servers = (listOf(link.gateway) + link.dns.filter { sameNet(it) }).distinct()
+        for (server in servers) {
+            val s = runCatching { DatagramSocket().also { Lan.bind(link.network, it) } }.getOrNull() ?: continue
+            try {
+                val id = (ip.hashCode() and 0x7FFF) + 1
+                val q = Dns.query(listOf(Dns.reverseName(ip)), Dns.PTR, unicastReply = false, id = id, recursion = true)
+                s.soTimeout = 900
+                s.send(DatagramPacket(q, q.size, InetAddress.getByName(server), 53))
+                val buf = ByteArray(1500)
+                val pkt = DatagramPacket(buf, buf.size)
+                s.receive(pkt)
+                Dns.ptrName(Dns.parse(buf, pkt.length), ip)?.let { return it }
+            } catch (_: Exception) {
+            } finally {
+                s.close()
+            }
+        }
+        return null
+    }
+
+    /** mDNS asked directly (unicast to port 5353): its own host name and the services it offers. */
+    private fun mdnsUnicast(ip: String): Dns.Host? {
+        val s = runCatching { DatagramSocket().also { Lan.bind(link.network, it) } }.getOrNull() ?: return null
+        val records = ArrayList<Dns.Record>()
+        try {
+            val to = InetAddress.getByName(ip)
+            val q1 = Dns.query(listOf(Dns.reverseName(ip)), Dns.PTR, unicastReply = false, id = 0x1234)
+            val q2 = Dns.query(listOf("_services._dns-sd._udp.local"), Dns.PTR, unicastReply = false, id = 0x1235)
+            s.send(DatagramPacket(q1, q1.size, to, 5353))
+            s.send(DatagramPacket(q2, q2.size, to, 5353))
+            readAll(s, 900) { p, n, from -> if (from == ip) records += Dns.parse(p, n) }
+        } catch (_: Exception) {
+        } finally {
+            s.close()
+        }
+        if (records.isEmpty()) return null
+        val h = Dns.hosts(records)[ip] ?: Dns.Host(ip)
+        Dns.ptrName(records, ip)?.let { if (h.hostname == null) h.hostname = it }
+        records.filterIsInstance<Dns.PtrRec>().filter { it.name.startsWith("_services.", true) }
+            .forEach { h.services += it.target.removeSuffix(".local") }
+        return if (h.hostname == null && h.services.isEmpty()) null else h
+    }
+
+    /** Web page title and Server header: printers, cameras, NAS and routers name themselves there. */
+    private fun httpInfo(s: Seen, port: Int) {
+        runCatching {
+            val u = URL("http://${s.ip}:$port/")
+            val c = (link.network?.takeIf { !Lan.vpnBlocks }?.openConnection(u) ?: u.openConnection()) as HttpURLConnection
+            c.connectTimeout = 1_500
+            c.readTimeout = 1_500
+            c.instanceFollowRedirects = false
+            try {
+                s.httpServer = c.getHeaderField("Server")?.trim()?.take(60)
+                if (c.responseCode in 200..299) {
+                    val html = c.inputStream.bufferedReader().use { r -> CharArray(16_000).let { b -> String(b, 0, r.read(b).coerceAtLeast(0)) } }
+                    s.httpTitle = Regex("<title[^>]*>\\s*([^<]{2,80}?)\\s*</title>", RegexOption.IGNORE_CASE).find(html)?.groupValues?.get(1)
+                        ?.takeIf { t -> !t.equals("index", true) && !t.contains("404") && !t.equals("login", true) }
+                }
+            } finally {
+                c.disconnect()
+            }
+        }
     }
 
     /** Ping, then a few TCP ports. A refused connection also proves the host is there. Returns ms or null. */

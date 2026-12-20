@@ -28,10 +28,10 @@ object Dns {
     )
 
     /** [unicastReply] sets the QU bit so answers come straight back to the asking socket. */
-    fun query(names: List<String>, type: Int = PTR, unicastReply: Boolean = true): ByteArray {
+    fun query(names: List<String>, type: Int = PTR, unicastReply: Boolean = true, id: Int = 0, recursion: Boolean = false): ByteArray {
         val out = ByteArrayOutputStream()
         fun u16(v: Int) { out.write(v ushr 8 and 255); out.write(v and 255) }
-        u16(0); u16(0); u16(names.size); u16(0); u16(0); u16(0)
+        u16(id); u16(if (recursion) 0x0100 else 0); u16(names.size); u16(0); u16(0); u16(0)
         for (n in names) {
             for (label in n.trimEnd('.').split('.')) {
                 val b = label.toByteArray(Charsets.UTF_8)
@@ -115,6 +115,27 @@ object Dns {
         }
         if (end < 0) end = len
         return labels.joinToString(".") to end
+    }
+
+    /** 192.168.1.7 → 7.1.168.192.in-addr.arpa */
+    fun reverseName(ip: String) = ip.split('.').reversed().joinToString(".") + ".in-addr.arpa"
+
+    /** Name in a PTR answer for [ip], cleaned of home-network suffixes; null if there is none or it is only the address. */
+    fun ptrName(records: List<Record>, ip: String): String? =
+        records.filterIsInstance<PtrRec>().firstOrNull { it.name.equals(reverseName(ip), true) }?.target?.let { cleanHost(it, ip) }
+
+    private val SUFFIXES = listOf(".local", ".lan", ".home", ".home.arpa", ".localdomain", ".fritz.box", ".router", ".domain", ".station", ".gateway", ".box", ".wlan")
+
+    fun cleanHost(name: String, ip: String): String? {
+        var n = name.trim().trimEnd('.')
+        var changed = true
+        while (changed) {
+            changed = false
+            for (sfx in SUFFIXES) if (n.endsWith(sfx, true)) { n = n.dropLast(sfx.length); changed = true }
+        }
+        val dashed = ip.replace('.', '-')
+        if (n.isBlank() || n == ip || n.contains(dashed) || n.contains(ip) || n.matches(Regex("^[0-9.\\-]+$"))) return null
+        return n
     }
 
     data class Host(

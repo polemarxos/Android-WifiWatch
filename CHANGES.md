@@ -1,5 +1,10 @@
 # Changes
 
+## 1.1.0
+- Recognises many more devices: asks the router for the names it gave them, asks each device directly over mDNS, checks the ports that tell what a device is, and reads the title of its web page
+- Better guesses for phones, TVs, cameras, smart-home devices and computers
+- Open ports found during the scan are shown in the device details
+
 ## 1.0.2
 - When a VPN (such as Aspida) does not let WifiWatch reach the Wi-Fi, the scan no longer stops: it carries on as far as the VPN allows
 - A card on the Devices screen explains it and opens Aspida (or the VPN settings) so you can let WifiWatch skip the VPN
