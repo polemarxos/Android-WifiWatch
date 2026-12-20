@@ -160,6 +160,24 @@ class CoreTests {
         assertEquals(DeviceType.IOT, Classifier.type(listOf("GoAhead-Webs"), emptyList(), listOf(80)))
     }
 
+    @Test fun makersAndCertificates() {
+        assertEquals("Synology", Classifier.makerFrom(listOf("CN=synology.me · O=Synology Inc.")))
+        assertEquals("Philips Hue", Classifier.makerFrom(listOf(null, "Philips Hue Bridge")))
+        assertNull(Classifier.makerFrom(listOf("nginx")))
+        assertNull(Classifier.makerFrom(listOf("hpserver"))) // "HP" only as a word
+        assertEquals("Living Room Speaker", Classifier.certLabel("Living Room Speaker · Acme"))
+        assertNull(Classifier.certLabel("745a52d3-ef80-144a-53df-5f3b021c6a3a"))
+        assertNull(Classifier.certLabel(null))
+    }
+
+    @Test fun guessDoesNotOverrideKnownType() {
+        val known = dev("ip:192.168.1.2", "192.168.1.2").copy(type = DeviceType.TABLET, firstSeen = 1)
+        val guess = dev("ip:192.168.1.2", "192.168.1.2").copy(type = DeviceType.PHONE, guessed = true)
+        val r = Inventory.merge(listOf(known), listOf(guess), 5)
+        assertEquals(DeviceType.TABLET, r.devices[0].type)
+        assertFalse(r.devices[0].guessed)
+    }
+
     // ---- NetBIOS ----
 
     @Test fun netbiosStatus() {

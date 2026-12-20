@@ -30,6 +30,8 @@ data class Device(
     val isGateway: Boolean = false,
     /** Seen in the most recent scan. */
     val online: Boolean = true,
+    /** [type] is a guess (the device answered nothing but ping). */
+    val guessed: Boolean = false,
 ) {
     val shownName: String get() = label?.takeIf { it.isNotBlank() } ?: name ?: hostname ?: model ?: vendor ?: ip
     val shownType: DeviceType get() = userType ?: type
@@ -44,6 +46,7 @@ data class Device(
         put("first", firstSeen); put("last", lastSeen)
         label?.let { put("label", it) }; userType?.let { put("userType", it.name) }
         put("trusted", trusted); put("self", isSelf); put("gateway", isGateway); put("online", online)
+        if (guessed) put("guessed", true)
     }
 
     companion object {
@@ -61,6 +64,7 @@ data class Device(
             userType = o.optStr("userType")?.let { enumOr(it, DeviceType.UNKNOWN) },
             trusted = o.optBoolean("trusted"), isSelf = o.optBoolean("self"),
             isGateway = o.optBoolean("gateway"), online = o.optBoolean("online", false),
+            guessed = o.optBoolean("guessed"),
         )
     }
 }

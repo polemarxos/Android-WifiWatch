@@ -251,4 +251,5 @@
     <string name="vpn_blocks_aspida">Aspida sends all traffic through its VPN, so WifiWatch cannot see most devices. In Aspida → Apps, tap the shield next to WifiWatch so it skips Aspida, then scan again.</string>
     <string name="open_aspida">Open Aspida</string>
     <string name="open_vpn_settings">VPN settings</string>
+    <string name="probably">probably %s</string>
 </resources>

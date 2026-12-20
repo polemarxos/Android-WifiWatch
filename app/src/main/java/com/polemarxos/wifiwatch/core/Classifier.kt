@@ -83,6 +83,33 @@ object Classifier {
         "00:1A:2B" to "Ayecom", "C8:3A:35" to "Tenda", "00:B0:52" to "Atheros",
     )
 
+    private val MAKERS = listOf(
+        "FRITZ!Box", "AVM", "Xiaomi", "Redmi", "Samsung", "LG Electronics", "Sony", "Philips Hue", "Philips", "Signify", "HP", "Hewlett-Packard",
+        "Epson", "Canon", "Brother", "Kyocera", "Synology", "QNAP", "Hikvision", "Dahua", "Reolink", "EZVIZ", "TP-Link", "Tapo",
+        "Shelly", "Sonoff", "eWeLink", "Tuya", "Google", "Chromecast", "Apple", "Amazon", "Netgear", "ASUS", "Huawei", "ZTE",
+        "Ubiquiti", "UniFi", "MikroTik", "Roku", "Bosch", "Siemens", "Daikin", "Panasonic", "Nintendo", "Microsoft", "Raspberry Pi",
+        "Espressif", "Broadlink", "Yeelight", "Roborock", "Dreame", "Ecovacs", "Netatmo", "Arlo", "Eufy", "Sonos", "Bose",
+        "Denon", "Yamaha", "Plex", "Home Assistant", "Vodafone", "Cosmote", "Nova", "Technicolor", "Sagemcom", "Zyxel",
+        "D-Link", "Tenda", "Mercusys", "Linksys", "Netatmo", "Somfy", "Nuki", "Tado", "Withings", "Fibaro", "Hisense", "TCL",
+        "Toshiba", "Sharp", "Vestel", "Nokia", "Motorola", "OnePlus", "Oppo", "Realme", "Honor", "Lenovo", "Dell", "Acer",
+    )
+
+    /** First known maker name found in web page or certificate texts. */
+    fun makerFrom(texts: List<String?>): String? {
+        val t = texts.filterNotNull().joinToString(" ")
+        if (t.isBlank()) return null
+        return MAKERS.firstOrNull { m -> Regex("(?i)(^|[^a-z])" + Regex.escape(m) + "([^a-z]|$)").containsMatchIn(t) }
+    }
+
+    /** A certificate subject worth showing as a name: not a bare serial number or UUID. */
+    fun certLabel(cert: String?): String? {
+        val first = cert?.split(" · ")?.firstOrNull { p ->
+            p.length in 3..60 && !p.matches(Regex("(?i)^[0-9a-f:\\-]{12,}$")) && p.any { it.isLetter() } &&
+                !p.contains("example", true) && !p.equals("default", true)
+        }
+        return first
+    }
+
     /** Randomised ("private") MACs have the locally-administered bit set; they carry no maker. */
     fun isRandomMac(mac: String): Boolean = mac.length >= 2 && (mac.substring(0, 2).toIntOrNull(16) ?: 0) and 0x02 != 0
 

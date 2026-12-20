@@ -201,6 +201,12 @@ private fun Header(networks: List<NetworkProfile>, selected: NetworkProfile?, st
 }
 
 @Composable
+fun typeText(d: Device): String {
+    val t = stringResource(d.shownType.label())
+    return if (d.guessed && d.userType == null) stringResource(R.string.probably, t.lowercase()) else t
+}
+
+@Composable
 fun DeviceRow(d: Device, now: Long, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     Surface(
@@ -228,7 +234,7 @@ fun DeviceRow(d: Device, now: Long, onClick: () -> Unit) {
                 }
                 Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    listOfNotNull(d.ip, d.vendor ?: d.model ?: stringResource(d.shownType.label())).joinToString(" · "),
+                    listOfNotNull(d.ip, d.vendor ?: d.model ?: typeText(d)).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }

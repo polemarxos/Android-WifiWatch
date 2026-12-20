@@ -235,4 +235,5 @@
     <string name="vpn_blocks_aspida">Το Aspida περνάει όλη την κίνηση από το VPN του, γι\' αυτό το WifiWatch δεν βλέπει τις περισσότερες συσκευές. Στο Aspida → Εφαρμογές πάτα την ασπίδα δίπλα στο WifiWatch ώστε να παρακάμπτει το Aspida και κάνε ξανά σάρωση.</string>
     <string name="open_aspida">Άνοιγμα Aspida</string>
     <string name="open_vpn_settings">Ρυθμίσεις VPN</string>
+    <string name="probably">πιθανώς %s</string>
 </resources>

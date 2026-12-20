@@ -5,6 +5,7 @@ import android.net.Network
 import android.net.wifi.WifiManager
 import com.polemarxos.wifiwatch.core.Classifier
 import com.polemarxos.wifiwatch.core.Device
+import com.polemarxos.wifiwatch.core.DeviceType
 import com.polemarxos.wifiwatch.core.Dns
 import com.polemarxos.wifiwatch.core.Inventory
 import com.polemarxos.wifiwatch.core.NetBiosCodec
@@ -58,6 +59,9 @@ class Discovery(private val context: Context, private val link: Link) {
         var routerName: String? = null,
         var httpTitle: String? = null,
         var httpServer: String? = null,
+        var httpCode: Int? = null,
+        var httpRealm: String? = null,
+        var certName: String? = null,
         val ports: MutableSet<Int> = sortedSetOf(),
     )
 
@@ -139,7 +143,7 @@ class Discovery(private val context: Context, private val link: Link) {
             alive.sortedBy { Subnet.sortKey(it.ip) }.forEach { s ->
                 DebugLog.log("  ${s.ip}: ping=${s.pingMs} ports=${s.ports.joinToString(",")} dns=${s.routerName} rdns=${s.rdns} " +
                     "mdns=${s.mdns?.hostname}/${s.mdns?.friendly}/${s.mdns?.services?.joinToString(",")} nb=${s.nb?.name}/${s.nb?.mac} " +
-                    "upnp=${s.upnp?.friendlyName}/${s.upnp?.manufacturer}/${s.upnp?.modelName} http=${s.httpTitle}/${s.httpServer}")
+                    "upnp=${s.upnp?.friendlyName}/${s.upnp?.manufacturer}/${s.upnp?.modelName} http=${s.httpCode}/${s.httpTitle}/${s.httpServer}/${s.httpRealm} cert=${s.certName}")
             }
             val now = System.currentTimeMillis()
             val devices = seen.values.filter { it.pingMs != null || it.mdns != null || it.nb != null || it.upnp != null || it.ip == link.ip || it.ip == link.gateway }
@@ -163,18 +167,23 @@ class Discovery(private val context: Context, private val link: Link) {
         val gateway = s.ip == link.gateway
         val name = s.mdns?.friendly ?: s.upnp?.friendlyName ?: s.nb?.name ?: s.routerName
             ?: s.mdns?.hostname?.let { Dns.cleanHost(it, s.ip) } ?: s.rdns?.let { Dns.cleanHost(it, s.ip) } ?: s.httpTitle
+            ?: s.httpRealm ?: Classifier.certLabel(s.certName)
         val model = s.mdns?.model ?: listOfNotNull(s.upnp?.modelName, s.upnp?.modelNumber).joinToString(" ").ifBlank { null }
-        val vendor = Classifier.vendor(mac) ?: s.upnp?.manufacturer
+        val vendor = Classifier.vendor(mac) ?: s.upnp?.manufacturer ?: Classifier.makerFrom(listOf(s.certName, s.httpServer, s.httpRealm, s.httpTitle))
         val services = s.mdns?.services?.toList() ?: emptyList()
         val type = Classifier.type(
             listOf(name, host, model, vendor, s.rdns, s.routerName, s.httpTitle, s.httpServer, s.upnp?.manufacturer,
-                s.upnp?.deviceType, s.nb?.name, if (self) "android phone" else null),
+                s.upnp?.deviceType, s.nb?.name, s.httpRealm, s.certName, if (self) "android phone" else null),
             services, s.ports, s.upnp?.deviceType, isGateway = gateway,
         )
+        // Answers ping and nothing else, no name anywhere: almost always a phone or tablet in power saving.
+        val onlyPing = type == DeviceType.UNKNOWN && !self && !gateway && s.ports.isEmpty() && name == null && host == null &&
+            s.mdns == null && s.nb == null && s.upnp == null && s.httpCode == null && s.certName == null && s.pingMs != null
         return Device(
+            guessed = onlyPing,
             key = if (self) "self" else Inventory.keyFor(mac, udn, host, s.nb?.name, s.routerName ?: s.rdns, s.ip),
             ip = s.ip, name = name, hostname = host ?: s.rdns?.takeIf { it != s.ip }, vendor = vendor, model = model,
-            mac = mac, type = type, services = services, openPorts = s.ports.toList(), pingMs = s.pingMs,
+            mac = mac, type = if (onlyPing) DeviceType.PHONE else type, services = services, openPorts = s.ports.toList(), pingMs = s.pingMs,
             firstSeen = now, lastSeen = now, isSelf = self, isGateway = gateway, online = true,
         )
     }
@@ -192,6 +201,9 @@ class Discovery(private val context: Context, private val link: Link) {
             s.ports += open
             val web = listOf(80, 8080).firstOrNull { it in open }
             if (web != null) httpInfo(s, web)
+            val tls = listOf(443, 8443, 5001).firstOrNull { it in open }
+            if (tls != null) certInfo(s, tls)
+            if (s.nb == null && (139 in open || 445 in open)) netbiosUnicast(s)
             if (s.routerName == null) s.rdns = reverse(s.ip)
         }
         s.routerName = dnsJob.await()
@@ -252,24 +264,85 @@ class Discovery(private val context: Context, private val link: Link) {
         return if (h.hostname == null && h.services.isEmpty()) null else h
     }
 
-    /** Web page title and Server header: printers, cameras, NAS and routers name themselves there. */
+    /**
+     * Web page: Server header, the login realm (cameras and printers put their model there), and the title,
+     * following one redirect on the same device.
+     */
     private fun httpInfo(s: Seen, port: Int) {
-        runCatching {
-            val u = URL("http://${s.ip}:$port/")
-            val c = (link.network?.takeIf { !Lan.vpnBlocks }?.openConnection(u) ?: u.openConnection()) as HttpURLConnection
-            c.connectTimeout = 1_500
-            c.readTimeout = 1_500
-            c.instanceFollowRedirects = false
-            try {
-                s.httpServer = c.getHeaderField("Server")?.trim()?.take(60)
-                if (c.responseCode in 200..299) {
-                    val html = c.inputStream.bufferedReader().use { r -> CharArray(16_000).let { b -> String(b, 0, r.read(b).coerceAtLeast(0)) } }
-                    s.httpTitle = Regex("<title[^>]*>\\s*([^<]{2,80}?)\\s*</title>", RegexOption.IGNORE_CASE).find(html)?.groupValues?.get(1)
-                        ?.takeIf { t -> !t.equals("index", true) && !t.contains("404") && !t.equals("login", true) }
+        var url = "http://${s.ip}:$port/"
+        repeat(2) {
+            val next = runCatching {
+                val u = URL(url)
+                val c = (link.network?.takeIf { !Lan.vpnBlocks }?.openConnection(u) ?: u.openConnection()) as HttpURLConnection
+                c.connectTimeout = 3_000
+                c.readTimeout = 3_000
+                c.instanceFollowRedirects = false
+                try {
+                    val code = c.responseCode
+                    s.httpCode = code
+                    s.httpServer = s.httpServer ?: c.getHeaderField("Server")?.trim()?.take(60)
+                    c.getHeaderField("WWW-Authenticate")?.let { a ->
+                        Regex("realm=\"([^\"]{2,60})\"", RegexOption.IGNORE_CASE).find(a)?.groupValues?.get(1)?.let { s.httpRealm = it }
+                    }
+                    val stream = if (code >= 400) c.errorStream else c.inputStream
+                    val html = stream?.bufferedReader()?.use { r -> CharArray(16_000).let { b -> String(b, 0, r.read(b).coerceAtLeast(0)) } } ?: ""
+                    Regex("<title[^>]*>\\s*([^<]{2,80}?)\\s*</title>", RegexOption.IGNORE_CASE).find(html)?.groupValues?.get(1)?.trim()
+                        ?.takeIf { t -> t.lowercase() !in setOf("index", "login", "home", "web", "loading", "redirect", "document") && !t.contains("404") }
+                        ?.let { s.httpTitle = it }
+                    val loc = c.getHeaderField("Location")
+                    if (code in 300..399 && loc != null && s.httpTitle == null) {
+                        val target = URL(u, loc)
+                        if (target.host == s.ip && target.protocol == "http") target.toString() else null
+                    } else null
+                } finally {
+                    c.disconnect()
                 }
-            } finally {
-                c.disconnect()
+            }.getOrNull() ?: return
+            url = next
+        }
+    }
+
+    /**
+     * Certificate of an HTTPS port: its subject (CN, O, OU) often names the maker or model.
+     * The certificate is only read; the handshake is then aborted, so nothing is trusted or sent.
+     */
+    private fun certInfo(s: Seen, port: Int) {
+        var cert: java.security.cert.X509Certificate? = null
+        val capture = object : javax.net.ssl.X509TrustManager {
+            override fun checkClientTrusted(chain: Array<java.security.cert.X509Certificate>, authType: String) =
+                throw java.security.cert.CertificateException("client certs not used")
+            override fun checkServerTrusted(chain: Array<java.security.cert.X509Certificate>, authType: String) {
+                cert = chain.firstOrNull()
+                throw java.security.cert.CertificateException("only reading the certificate")
             }
+            override fun getAcceptedIssuers(): Array<java.security.cert.X509Certificate> = emptyArray()
+        }
+        runCatching {
+            val ctx = javax.net.ssl.SSLContext.getInstance("TLS").apply { init(null, arrayOf(capture), null) }
+            val raw = Socket()
+            Lan.bind(link.network, raw)
+            raw.connect(InetSocketAddress(s.ip, port), 2_000)
+            raw.soTimeout = 2_500
+            (ctx.socketFactory.createSocket(raw, s.ip, port, true) as javax.net.ssl.SSLSocket).use { it.startHandshake() }
+        }
+        val c = cert ?: return
+        val dn = c.subjectX500Principal.name
+        fun part(k: String) = Regex("(?:^|,)$k=((?:\\\\,|[^,])+)").find(dn)?.groupValues?.get(1)?.replace("\\,", ",")?.trim()
+        s.certName = listOfNotNull(part("CN"), part("O"), part("OU"))
+            .filter { v -> v.isNotBlank() && v != s.ip && !v.equals("localhost", true) }
+            .distinct().joinToString(" · ").take(100).ifBlank { null }
+    }
+
+    /** NetBIOS asked again, directly, of a machine that has Windows file sharing open. */
+    private fun netbiosUnicast(s: Seen) {
+        val sock = runCatching { DatagramSocket().also { Lan.bind(link.network, it) } }.getOrNull() ?: return
+        try {
+            val req = NetBiosCodec.request()
+            sock.send(DatagramPacket(req, req.size, InetAddress.getByName(s.ip), 137))
+            readAll(sock, 1_200) { p, n, from -> if (from == s.ip && s.nb == null) s.nb = NetBiosCodec.parse(p, n) }
+        } catch (_: Exception) {
+        } finally {
+            sock.close()
         }
     }
 

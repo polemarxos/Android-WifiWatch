@@ -1,5 +1,12 @@
 # Changes
 
+## 1.2.0
+- Reads the certificate of devices that only answer on HTTPS: it often names the maker or model
+- Reads the login name of web pages (cameras and printers put their model there) and follows a redirect on the same device
+- Asks Windows PCs for their name and MAC again when file sharing is open
+- Maker found from web pages and certificates (FRITZ!Box, Synology, Philips Hue, Hikvision and about 90 more)
+- Devices that answer only ping, with no name anywhere, are shown as "probably phone": usually a phone or tablet saving power
+
 ## 1.1.1
 - The error log now lists what every device answered during a scan (router name, mDNS, NetBIOS, UPnP, ports, web page), so unknown devices can be recognised in a later version
 

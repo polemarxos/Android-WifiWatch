@@ -66,7 +66,7 @@ fun DeviceDialog(network: NetworkProfile, d: Device, isCurrent: Boolean, actions
                     Box {
                         AssistChip(
                             onClick = { typeMenu = true },
-                            label = { Text(stringResource(R.string.device_type) + ": " + stringResource(d.shownType.label())) },
+                            label = { Text(stringResource(R.string.device_type) + ": " + typeText(d)) },
                             leadingIcon = { Icon(d.shownType.icon(), null) },
                         )
                         DropdownMenu(typeMenu, { typeMenu = false }) {
