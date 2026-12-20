@@ -25,6 +25,27 @@ data class Link(
 
 object Lan {
     /**
+     * Set when Android refused to tie a socket to the Wi-Fi (EPERM): a VPN that routes everything
+     * (e.g. Aspida) and does not let apps bypass it. The socket is then used without binding.
+     */
+    @Volatile var vpnBlocks = false
+
+    /** Ties [socket] to the Wi-Fi network; false (and [vpnBlocks]) when the VPN does not allow it. */
+    fun bind(network: Network?, socket: Any): Boolean {
+        if (network == null) return false
+        return try {
+            when (socket) {
+                is java.net.Socket -> network.bindSocket(socket)
+                is java.net.DatagramSocket -> network.bindSocket(socket)
+            }
+            true
+        } catch (e: Exception) {
+            vpnBlocks = true
+            false
+        }
+    }
+
+    /**
      * null when not on Wi-Fi (mobile data, no network, or Wi-Fi without IPv4).
      * With a VPN on (e.g. Aspida's WireGuard) Android reports the VPN as a Wi-Fi network too; it is skipped,
      * because its address is the tunnel's and it has no real gateway.

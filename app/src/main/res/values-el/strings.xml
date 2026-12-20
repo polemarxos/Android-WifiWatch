@@ -229,4 +229,10 @@
     <string name="channel_new_text">Όταν μπαίνει άγνωστη συσκευή σε δίκτυο που παρακολουθείται</string>
     <string name="notif_one">Νέα συσκευή στο %s</string>
     <string name="notif_many">%1$d νέες συσκευές στο %2$s</string>
+
+    <string name="vpn_blocks_title">Ένα VPN κρύβει το δίκτυό σου</string>
+    <string name="vpn_blocks_text">Ένα VPN στο κινητό περνάει όλη την κίνηση από μέσα του, γι\' αυτό το WifiWatch δεν βλέπει τις περισσότερες συσκευές. Εξαίρεσε το WifiWatch από το VPN στις ρυθμίσεις του ή κλείσε το VPN όσο κάνεις σάρωση.</string>
+    <string name="vpn_blocks_aspida">Το Aspida περνάει όλη την κίνηση από το VPN του, γι\' αυτό το WifiWatch δεν βλέπει τις περισσότερες συσκευές. Στο Aspida → Εφαρμογές πάτα την ασπίδα δίπλα στο WifiWatch ώστε να παρακάμπτει το Aspida και κάνε ξανά σάρωση.</string>
+    <string name="open_aspida">Άνοιγμα Aspida</string>
+    <string name="open_vpn_settings">Ρυθμίσεις VPN</string>
 </resources>

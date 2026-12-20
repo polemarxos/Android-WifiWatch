@@ -86,7 +86,7 @@ object Tools {
         }
         var ok = false
         DatagramSocket().use { s ->
-            runCatching { network?.bindSocket(s) }
+            Lan.bind(network, s)
             s.broadcast = true
             for (t in targets) for (port in listOf(9, 7)) {
                 runCatching {

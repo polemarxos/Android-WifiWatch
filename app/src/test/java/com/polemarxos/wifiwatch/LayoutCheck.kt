@@ -64,6 +64,13 @@ class LayoutCheck {
             }
             shot.save("$tag-settings-notify-off")
 
+            // A VPN (Aspida) blocks the scan
+            shot.show(lang, dark, 1.3f) {
+                AppScreen(Tab.DEVICES, {}, Demo.networks, null, Demo.settings, Demo.usage,
+                    Demo.status.copy(vpnBlocked = true, aspida = true), Actions.None, now = Demo.now)
+            }
+            shot.save("$tag-vpn-blocked")
+
             // Not on Wi-Fi
             shot.show(lang, dark, 1.3f) {
                 AppScreen(Tab.DEVICES, {}, Demo.networks, null, Demo.settings, Demo.usage, Demo.offline, Actions.None, now = Demo.now)

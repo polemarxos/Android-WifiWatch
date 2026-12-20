@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.2
+- When a VPN (such as Aspida) does not let WifiWatch reach the Wi-Fi, the scan no longer stops: it carries on as far as the VPN allows
+- A card on the Devices screen explains it and opens Aspida (or the VPN settings) so you can let WifiWatch skip the VPN
+
 ## 1.0.1
 - Works with a VPN on (e.g. Aspida/WireGuard): the scan now uses the real Wi-Fi under the VPN instead of the tunnel, which showed as "Wi-Fi 0.0.0.0" with only two devices
 - Ping and traceroute go out through the Wi-Fi as well

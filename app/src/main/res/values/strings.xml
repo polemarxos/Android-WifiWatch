@@ -244,4 +244,11 @@
     <string name="channel_new_text">When an unknown device joins a watched network</string>
     <string name="notif_one">New device on %s</string>
     <string name="notif_many">%1$d new devices on %2$s</string>
+
+    <!-- VPN -->
+    <string name="vpn_blocks_title">A VPN hides your network</string>
+    <string name="vpn_blocks_text">A VPN on this phone sends all traffic through itself, so WifiWatch cannot see most devices. Exclude WifiWatch from the VPN in its settings, or turn the VPN off while scanning.</string>
+    <string name="vpn_blocks_aspida">Aspida sends all traffic through its VPN, so WifiWatch cannot see most devices. In Aspida → Apps, tap the shield next to WifiWatch so it skips Aspida, then scan again.</string>
+    <string name="open_aspida">Open Aspida</string>
+    <string name="open_vpn_settings">VPN settings</string>
 </resources>

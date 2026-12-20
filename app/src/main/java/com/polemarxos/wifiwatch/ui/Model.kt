@@ -40,6 +40,10 @@ data class Status(
     val xiaomi: Boolean = false,
     val language: String = "",
     val version: String = "",
+    /** The last scan was blocked by a VPN that does not let apps reach the Wi-Fi directly. */
+    val vpnBlocked: Boolean = false,
+    /** Aspida is installed (it has a per-app "skip" switch). */
+    val aspida: Boolean = false,
 )
 
 object ScanUi {
@@ -93,6 +97,7 @@ interface Actions {
     fun checkUpdate() {}
     fun openGitHub() {}
     fun openWebsite() {}
+    fun openVpnApp() {}
     fun shareLog() {}
     fun clearLog() {}
 

@@ -12,7 +12,7 @@ import com.polemarxos.wifiwatch.data.Store
 
 /** Scans the current network and keeps [Store] up to date. Used by the screens and the background worker. */
 object Scans {
-    data class Outcome(val network: NetworkProfile, val added: List<Device>, val toNotify: List<Device>, val ms: Long)
+    data class Outcome(val network: NetworkProfile, val added: List<Device>, val toNotify: List<Device>, val ms: Long, val vpnBlocked: Boolean = false)
 
     /** null when the phone is not on Wi-Fi. */
     suspend fun scan(context: Context, light: Boolean, progress: (Float) -> Unit = {}): Outcome? {
@@ -43,8 +43,9 @@ object Scans {
         )
         Store.put(updated)
         val ms = now - t0
+        if (r.vpnBlocked) DebugLog.log("a VPN does not let WifiWatch use the Wi-Fi directly (EPERM); exclude WifiWatch from the VPN")
         DebugLog.log("scan ${if (light) "background" else "full"}: ${r.devices.size} devices, ${merged.added.size} new, ${ms} ms on ${updated.shownName}")
-        return Outcome(updated, merged.added, toNotify, ms)
+        return Outcome(updated, merged.added, toNotify, ms, r.vpnBlocked)
     }
 
     data class Check(val findings: List<Security.Finding>, val changed: Boolean, val snapshot: Security.Snapshot? = null, val networkId: String? = null)

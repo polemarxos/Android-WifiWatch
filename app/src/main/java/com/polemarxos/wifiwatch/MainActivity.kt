@@ -59,6 +59,7 @@ class MainActivity : AppCompatActivity(), Actions {
     private val snackbar = SnackbarHostState()
     private var toolJob: Job? = null
     private var autoScanned = false
+    private var vpnBlocked = false
 
     private val notifLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         refresh()
@@ -130,6 +131,8 @@ class MainActivity : AppCompatActivity(), Actions {
             xiaomi = Build.MANUFACTURER.equals("Xiaomi", true) || Build.BRAND.lowercase().let { it == "redmi" || it == "poco" || it == "xiaomi" },
             language = AppCompatDelegate.getApplicationLocales().toLanguageTags().substringBefore('-'),
             version = BuildConfig.VERSION_NAME,
+            vpnBlocked = vpnBlocked && link?.vpnActive == true,
+            aspida = runCatching { packageManager.getPackageInfo(ASPIDA, 0) }.isSuccess,
         )
     }
 
@@ -156,6 +159,7 @@ class MainActivity : AppCompatActivity(), Actions {
         lifecycleScope.launch {
             try {
                 val out = Scans.scan(this@MainActivity, light = false) { ScanUi.progress = it }
+                vpnBlocked = out?.vpnBlocked == true
                 refresh()
                 if (out != null) {
                     selectedId = out.network.id
@@ -383,6 +387,11 @@ class MainActivity : AppCompatActivity(), Actions {
         openSafely(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/${Updater.REPO}")))
     }
 
+    override fun openVpnApp() {
+        val aspida = packageManager.getLaunchIntentForPackage(ASPIDA)
+        if (aspida == null || !openSafely(aspida)) openSafely(Intent(Settings.ACTION_VPN_SETTINGS))
+    }
+
     override fun openWebsite() {
         openSafely(Intent(Intent.ACTION_VIEW, Uri.parse(WEBSITE)))
     }
@@ -397,5 +406,6 @@ class MainActivity : AppCompatActivity(), Actions {
     companion object {
         const val ACTION_SHOW_NEW = "com.polemarxos.wifiwatch.SHOW_NEW"
         const val WEBSITE = "https://polemarxos.github.io"
+        const val ASPIDA = "com.polemarxos.aspida"
     }
 }

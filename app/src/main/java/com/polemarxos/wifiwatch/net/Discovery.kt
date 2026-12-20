@@ -43,6 +43,8 @@ class Discovery(private val context: Context, private val link: Link) {
         val upnpGateway: Boolean,
         /** How many devices called themselves a gateway/router over UPnP. */
         val gatewayAnnouncers: Int,
+        /** A VPN kept the scan off the Wi-Fi; results are probably incomplete. */
+        val vpnBlocked: Boolean = false,
     )
 
     private class Seen(
@@ -60,6 +62,7 @@ class Discovery(private val context: Context, private val link: Link) {
      * [progress] gets 0..1.
      */
     suspend fun run(light: Boolean = false, progress: (Float) -> Unit = {}): Result = withContext(Dispatchers.IO) {
+        Lan.vpnBlocks = false
         val hosts = Subnet.hosts(link.ip, link.prefix)
         val seen = ConcurrentHashMap<String, Seen>()
         fun at(ip: String) = seen.getOrPut(ip) { Seen(ip) }
@@ -122,7 +125,7 @@ class Discovery(private val context: Context, private val link: Link) {
             val devices = seen.values.filter { it.pingMs != null || it.mdns != null || it.nb != null || it.upnp != null || it.ip == link.ip || it.ip == link.gateway }
                 .map { toDevice(it, now) }
                 .sortedBy { Subnet.sortKey(it.ip) }
-            Result(devices, routerUdn, routerName, upnpGateway, routerAnnouncers.size)
+            Result(devices, routerUdn, routerName, upnpGateway, routerAnnouncers.size, Lan.vpnBlocks)
         } finally {
             runCatching { lock?.release() }
         }
@@ -184,7 +187,7 @@ class Discovery(private val context: Context, private val link: Link) {
         val group = InetAddress.getByName("224.0.0.251")
         val query = Dns.query(Dns.SERVICES)
         val sockets = ArrayList<DatagramSocket>()
-        runCatching { DatagramSocket().also { link.network?.bindSocket(it); sockets += it } }
+        runCatching { DatagramSocket().also { Lan.bind(link.network, it); sockets += it } }
             .onFailure { DebugLog.error("mDNS socket", it) }
         runCatching {
             MulticastSocket(5353).also { m ->
@@ -210,7 +213,7 @@ class Discovery(private val context: Context, private val link: Link) {
     }
 
     private suspend fun ssdp(ms: Long, out: MutableMap<String, Ssdp.Reply>) = withContext(Dispatchers.IO) {
-        val s = runCatching { DatagramSocket().also { link.network?.bindSocket(it) } }.getOrNull() ?: return@withContext
+        val s = runCatching { DatagramSocket().also { Lan.bind(link.network, it) } }.getOrNull() ?: return@withContext
         try {
             val msg = Ssdp.SEARCH.toByteArray()
             val to = InetAddress.getByName("239.255.255.250")
@@ -230,7 +233,7 @@ class Discovery(private val context: Context, private val link: Link) {
 
     private suspend fun netbios(hosts: List<String>, ms: Long): Map<String, NetBiosCodec.Info> = withContext(Dispatchers.IO) {
         val out = ConcurrentHashMap<String, NetBiosCodec.Info>()
-        val s = runCatching { DatagramSocket().also { link.network?.bindSocket(it) } }.getOrNull() ?: return@withContext out
+        val s = runCatching { DatagramSocket().also { Lan.bind(link.network, it) } }.getOrNull() ?: return@withContext out
         try {
             val req = NetBiosCodec.request()
             coroutineScope {
@@ -293,7 +296,7 @@ class Discovery(private val context: Context, private val link: Link) {
         fun tcp(network: Network?, ip: String, port: Int, timeout: Int): Tcp {
             val s = Socket()
             return try {
-                network?.bindSocket(s)
+                Lan.bind(network, s)
                 s.connect(InetSocketAddress(ip, port), timeout)
                 Tcp.OPEN
             } catch (e: ConnectException) {

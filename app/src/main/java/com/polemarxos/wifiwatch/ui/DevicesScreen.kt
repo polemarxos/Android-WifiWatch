@@ -82,6 +82,17 @@ fun DevicesScreen(
         item {
             Header(networks, selected, status, actions, isCurrent)
         }
+        if (status.vpnBlocked && status.onWifi) {
+            item {
+                SectionCard(stringResource(R.string.vpn_blocks_title)) {
+                    Text(stringResource(if (status.aspida) R.string.vpn_blocks_aspida else R.string.vpn_blocks_text),
+                        style = MaterialTheme.typography.bodyMedium)
+                    Button(onClick = actions::openVpnApp, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(if (status.aspida) R.string.open_aspida else R.string.open_vpn_settings))
+                    }
+                }
+            }
+        }
         if (selected != null && isCurrent && !selected.watched && selected.id !in hiddenPrompts && selected.devices.isNotEmpty()) {
             item {
                 SectionCard(stringResource(R.string.watch_prompt_title)) {
