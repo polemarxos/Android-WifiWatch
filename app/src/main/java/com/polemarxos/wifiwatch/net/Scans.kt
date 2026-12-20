@@ -18,7 +18,7 @@ object Scans {
     suspend fun scan(context: Context, light: Boolean, progress: (Float) -> Unit = {}): Outcome? {
         val link = Lan.current(context) ?: return null
         val t0 = System.currentTimeMillis()
-        DebugLog.log("link ${link.iface} ${link.ip}/${link.prefix} gw ${link.gateway} dns ${link.dns} vpn=${link.vpnActive}")
+        DebugLog.log("WifiWatch ${com.polemarxos.wifiwatch.BuildConfig.VERSION_NAME} · link ${link.iface} ${link.ip}/${link.prefix} gw ${link.gateway} dns ${link.dns} vpn=${link.vpnActive}")
         val r = try {
             Discovery(context, link).run(light, progress)
         } catch (e: Exception) {

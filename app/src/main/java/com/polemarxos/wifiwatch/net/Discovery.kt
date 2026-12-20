@@ -134,6 +134,13 @@ class Discovery(private val context: Context, private val link: Link) {
                 }.awaitAll()
             }
             progress(1f)
+            // What every device told us, for the error log: shows why a device stays "unknown".
+            DebugLog.log("router DNS ${link.gateway}:53 ${if (routerDnsAnswered) "answers" else "no answer"}")
+            alive.sortedBy { Subnet.sortKey(it.ip) }.forEach { s ->
+                DebugLog.log("  ${s.ip}: ping=${s.pingMs} ports=${s.ports.joinToString(",")} dns=${s.routerName} rdns=${s.rdns} " +
+                    "mdns=${s.mdns?.hostname}/${s.mdns?.friendly}/${s.mdns?.services?.joinToString(",")} nb=${s.nb?.name}/${s.nb?.mac} " +
+                    "upnp=${s.upnp?.friendlyName}/${s.upnp?.manufacturer}/${s.upnp?.modelName} http=${s.httpTitle}/${s.httpServer}")
+            }
             val now = System.currentTimeMillis()
             val devices = seen.values.filter { it.pingMs != null || it.mdns != null || it.nb != null || it.upnp != null || it.ip == link.ip || it.ip == link.gateway }
                 .map { toDevice(it, now) }
@@ -197,6 +204,8 @@ class Discovery(private val context: Context, private val link: Link) {
         }
     }
 
+    @Volatile private var routerDnsAnswered = false
+
     /** PTR query straight to the router's DNS (and any DNS server inside this network): routers know their DHCP names. */
     private fun routerDns(ip: String): String? {
         val servers = (listOf(link.gateway) + link.dns.filter { sameNet(it) }).distinct()
@@ -210,6 +219,7 @@ class Discovery(private val context: Context, private val link: Link) {
                 val buf = ByteArray(1500)
                 val pkt = DatagramPacket(buf, buf.size)
                 s.receive(pkt)
+                routerDnsAnswered = true
                 Dns.ptrName(Dns.parse(buf, pkt.length), ip)?.let { return it }
             } catch (_: Exception) {
             } finally {

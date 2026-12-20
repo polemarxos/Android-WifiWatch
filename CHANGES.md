@@ -1,5 +1,8 @@
 # Changes
 
+## 1.1.1
+- The error log now lists what every device answered during a scan (router name, mDNS, NetBIOS, UPnP, ports, web page), so unknown devices can be recognised in a later version
+
 ## 1.1.0
 - Recognises many more devices: asks the router for the names it gave them, asks each device directly over mDNS, checks the ports that tell what a device is, and reads the title of its web page
 - Better guesses for phones, TVs, cameras, smart-home devices and computers
