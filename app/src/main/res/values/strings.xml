@@ -1,0 +1,247 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">WifiWatch</string>
+
+    <!-- Tabs -->
+    <string name="tab_devices">Devices</string>
+    <string name="tab_map">Map</string>
+    <string name="tab_security">Security</string>
+    <string name="tab_settings">Settings</string>
+
+    <!-- Devices -->
+    <string name="scan">Scan</string>
+    <string name="scanning">Scanning…</string>
+    <string name="scan_again">Scan again</string>
+    <string name="no_wifi_title">Not on Wi-Fi</string>
+    <string name="no_wifi_text">Connect to a Wi-Fi network to see who is on it. Saved networks are listed below.</string>
+    <string name="no_scan_yet">Tap Scan to find the devices on this network.</string>
+    <string name="devices_count">%1$d devices · %2$d online</string>
+    <string name="you">This phone</string>
+    <string name="router">Router</string>
+    <string name="new_badge">New</string>
+    <string name="trusted">Trusted</string>
+    <string name="online">Online</string>
+    <string name="offline">Offline</string>
+    <string name="filter_all">All</string>
+    <string name="filter_unknown">Not trusted</string>
+    <string name="filter_online">Online</string>
+    <string name="watch_prompt_title">Watch this network?</string>
+    <string name="watch_prompt_text">WifiWatch can tell you when a new device joins this network. Only networks you choose are watched.</string>
+    <string name="watch_yes">Watch</string>
+    <string name="not_now">Not now</string>
+    <string name="watched">Watched</string>
+    <string name="scan_found_new">%d new devices found</string>
+    <string name="scan_failed">Scan failed: %s</string>
+    <string name="mac_note">Android does not let apps read other devices\' MAC addresses, so devices are recognised by their names. Devices that answer nothing show only their IP.</string>
+    <string name="network_pick">Network</string>
+
+    <!-- Device dialog -->
+    <string name="device_name">Name</string>
+    <string name="device_type">Type</string>
+    <string name="mark_trusted">Trusted device</string>
+    <string name="mark_trusted_text">No notification for it, and it is not counted as unknown.</string>
+    <string name="ip">IP address</string>
+    <string name="mac">MAC address</string>
+    <string name="maker">Maker</string>
+    <string name="model">Model</string>
+    <string name="hostname">Host name</string>
+    <string name="services">Services</string>
+    <string name="first_seen">First seen</string>
+    <string name="last_seen">Last seen</string>
+    <string name="ping_ms">Response</string>
+    <string name="open_ports">Open ports</string>
+    <string name="tool_ports">Ports</string>
+    <string name="tool_ping">Ping</string>
+    <string name="tool_trace">Traceroute</string>
+    <string name="tool_wol">Wake</string>
+    <string name="ports_none">No open ports among the %d checked.</string>
+    <string name="ports_running">Checking %d ports…</string>
+    <string name="ping_result">%1$d of %2$d replies · min %3$s · avg %4$s · max %5$s ms</string>
+    <string name="ping_none">No reply. Many phones and computers ignore ping.</string>
+    <string name="trace_running">Tracing…</string>
+    <string name="wol_title">Wake-on-LAN</string>
+    <string name="wol_text">Sends a wake-up packet to this MAC address. The computer must have Wake-on-LAN turned on.</string>
+    <string name="wol_sent">Wake-up packet sent</string>
+    <string name="wol_bad_mac">Enter a MAC address like AA:BB:CC:DD:EE:FF</string>
+    <string name="send">Send</string>
+    <string name="forget_device">Forget device</string>
+    <string name="save">Save</string>
+    <string name="close">Close</string>
+    <string name="cancel">Cancel</string>
+    <string name="copy">Copy</string>
+
+    <!-- Types -->
+    <string name="type_router">Router</string>
+    <string name="type_phone">Phone</string>
+    <string name="type_computer">Computer</string>
+    <string name="type_tv">TV / media</string>
+    <string name="type_speaker">Speaker</string>
+    <string name="type_printer">Printer</string>
+    <string name="type_camera">Camera</string>
+    <string name="type_console">Game console</string>
+    <string name="type_tablet">Tablet</string>
+    <string name="type_watch">Watch</string>
+    <string name="type_nas">Storage (NAS)</string>
+    <string name="type_iot">Smart home</string>
+    <string name="type_unknown">Unknown</string>
+
+    <!-- Map -->
+    <string name="map_empty">Scan the network to draw its map.</string>
+    <string name="map_legend">Blue: trusted · Orange: not trusted · Grey: offline</string>
+
+    <!-- Security -->
+    <string name="router_check">Router check</string>
+    <string name="router_check_text">Looks for risky open ports on the router, UPnP, the Wi-Fi encryption and where your DNS goes.</string>
+    <string name="intercept_check">Interception check</string>
+    <string name="intercept_check_text">Looks for signs that another device sits between you and the router (ARP spoofing). Without root Android hides the ARP table, so these are warnings, not proof.</string>
+    <string name="run_check">Run check</string>
+    <string name="checking">Checking…</string>
+    <string name="accept_changes">These changes are mine</string>
+    <string name="accepted">Saved as the normal state of this network</string>
+
+    <string name="f_router_silent_t">The router answers on no common port</string>
+    <string name="f_router_silent_d">Nothing to check on the router itself; it may block requests from Wi-Fi.</string>
+    <string name="f_wifi_open_t">Wi-Fi without a password</string>
+    <string name="f_wifi_open_d">Anyone nearby can join and see unencrypted traffic. Set WPA2 or WPA3 in the router.</string>
+    <string name="f_wifi_wep_t">Wi-Fi uses WEP</string>
+    <string name="f_wifi_wep_d">WEP can be broken in minutes. Switch to WPA2 or WPA3.</string>
+    <string name="f_wifi_wpa1_t">Wi-Fi uses old WPA</string>
+    <string name="f_wifi_wpa1_d">Switch to WPA2 or WPA3 in the router settings.</string>
+    <string name="f_wifi_wpa2_t">Wi-Fi uses WPA2</string>
+    <string name="f_wifi_wpa2_d">Good. WPA3 is better if all your devices support it.</string>
+    <string name="f_wifi_wpa3_t">Wi-Fi uses WPA3</string>
+    <string name="f_wifi_wpa3_d">The strongest Wi-Fi encryption.</string>
+    <string name="f_wifi_other_t">Wi-Fi security: %s</string>
+    <string name="f_wifi_other_d">Enterprise login (802.1X).</string>
+    <string name="f_port_ftp_t">FTP open on the router (port %s)</string>
+    <string name="f_port_ftp_d">FTP sends passwords in plain text. Turn it off if you do not use it.</string>
+    <string name="f_port_telnet_t">Telnet open on the router (port %s)</string>
+    <string name="f_port_telnet_d">Telnet gives a command line with plain-text passwords. Turn it off in the router.</string>
+    <string name="f_port_tr069_t">TR-069 open (port %s)</string>
+    <string name="f_port_tr069_d">Your provider\'s remote management port answers from your own network. Often attacked; ask the provider.</string>
+    <string name="f_port_adb_t">Android debugging open (port %s)</string>
+    <string name="f_port_adb_d">ADB gives full control of the device. Turn off network debugging.</string>
+    <string name="f_port_smb_t">File sharing open on the router (port %s)</string>
+    <string name="f_port_smb_d">Make sure the shared disk has a password.</string>
+    <string name="f_port_rdp_t">Remote Desktop open (port %s)</string>
+    <string name="f_port_rdp_d">Turn it off if you do not use it.</string>
+    <string name="f_port_vnc_t">VNC open (port %s)</string>
+    <string name="f_port_vnc_d">Remote screen access. Turn it off if you do not use it.</string>
+    <string name="f_upnp_on_t">UPnP is on</string>
+    <string name="f_upnp_on_d">Any device can open ports to the internet by itself. Turn UPnP off if nothing needs it (some games and consoles do).</string>
+    <string name="f_admin_http_only_t">Router page without HTTPS</string>
+    <string name="f_admin_http_only_d">The router\'s password travels unencrypted on your network.</string>
+    <string name="f_dns_on_router_t">The router answers DNS</string>
+    <string name="f_dns_on_router_d">Normal for home routers.</string>
+    <string name="f_dns_external_t">DNS goes to %s</string>
+    <string name="f_dns_external_d">Your address lookups go to these servers. Check that you chose them.</string>
+    <string name="f_router_ok_t">No risky settings found</string>
+    <string name="f_router_ok_d">Keep the router\'s software up to date.</string>
+    <string name="f_hop_not_gateway_t">Traffic goes through %s first</string>
+    <string name="f_hop_not_gateway_d">Packets should go to the router first. Another device may be intercepting them.</string>
+    <string name="f_router_id_changed_t">The router\'s identity changed</string>
+    <string name="f_router_id_changed_d">A different device answers as the router. Did you replace or reset it?</string>
+    <string name="f_router_ports_changed_t">Router ports changed: %s</string>
+    <string name="f_router_ports_changed_d">Ports open on the router are not the same as last time.</string>
+    <string name="f_router_server_changed_t">Router web page changed: %s</string>
+    <string name="f_router_server_changed_d">The router\'s page now reports different software. Normal after a firmware update.</string>
+    <string name="f_dns_changed_t">DNS servers changed: %s</string>
+    <string name="f_dns_changed_d">A changed DNS can send you to fake websites. Check that you made this change.</string>
+    <string name="f_first_check_t">First check on this network</string>
+    <string name="f_first_check_d">The router\'s current state is saved; later checks compare against it.</string>
+    <string name="f_two_gateways_t">%s devices call themselves a router</string>
+    <string name="f_two_gateways_d">Normal with mesh or extenders. Otherwise, check what the second one is.</string>
+    <string name="f_gateway_slow_t">The router answers slowly (%s ms)</string>
+    <string name="f_gateway_slow_d">Can be a busy network, weak signal, or traffic passing through another device.</string>
+    <string name="f_no_interception_t">No signs of interception</string>
+    <string name="f_no_interception_d">Traffic goes straight to the same router as before.</string>
+
+    <!-- Settings: notifications -->
+    <string name="sec_notifications">New-device notifications</string>
+    <string name="notify_switch">Notify me about new devices</string>
+    <string name="notify_off_text">Off: WifiWatch does not run in the background at all. It scans only while you use it.</string>
+    <string name="notify_on_text">Scans the watched networks in the background and tells you when an unknown device joins.</string>
+    <string name="notify_blocked">Android blocks notifications for WifiWatch. Allow them to turn this on.</string>
+    <string name="allow">Allow</string>
+    <string name="interval">Scan every</string>
+    <string name="minutes">%d min</string>
+    <string name="hours">%d h</string>
+    <string name="quiet">Quiet hours</string>
+    <string name="quiet_text">No scans between %1$s and %2$s</string>
+    <string name="from">From</string>
+    <string name="to">To</string>
+    <string name="no_watched">Turn on watching for at least one network below; until then nothing runs in the background.</string>
+    <string name="battery_title">Battery use</string>
+    <string name="battery_none">0 %: no background work is scheduled.</string>
+    <string name="battery_estimate">About %1$s %% of the battery per day at this interval</string>
+    <string name="battery_estimate_measured">About %1$s %% per day (measured on this phone)</string>
+    <string name="battery_today">Today: %1$d background scans, %2$s s in total</string>
+    <string name="battery_avg">Average scan: %s s</string>
+    <string name="battery_hint">Only watched networks are scanned, only on Wi-Fi and when the battery is not low. Elsewhere a run ends at once.</string>
+    <string name="xiaomi_title">Xiaomi / HyperOS</string>
+    <string name="xiaomi_text">HyperOS stops background work. For notifications to arrive, turn on Autostart and set Battery saver to No restrictions.</string>
+    <string name="autostart">Autostart</string>
+    <string name="battery_settings">Battery saver</string>
+
+    <!-- Settings: networks -->
+    <string name="sec_networks">Networks</string>
+    <string name="networks_none">No networks yet. Scan a Wi-Fi network first.</string>
+    <string name="network_devices">%1$d devices · last seen %2$s</string>
+    <string name="watch">Watch</string>
+    <string name="rename">Rename</string>
+    <string name="forget">Forget</string>
+    <string name="forget_network_q">Forget %s and all its devices?</string>
+    <string name="current">current</string>
+
+    <!-- Settings: export -->
+    <string name="sec_export">Export</string>
+    <string name="export_text">Devices of the current network as a file you can share.</string>
+    <string name="export_csv">CSV</string>
+    <string name="export_pdf">PDF</string>
+    <string name="export_none">Scan a network first.</string>
+    <string name="col_name">Name</string>
+    <string name="col_type">Type</string>
+    <string name="col_maker">Maker / model</string>
+    <string name="col_status">Status</string>
+    <string name="report_date">Created</string>
+    <string name="report_count">%d devices</string>
+    <string name="report_ports">ports %s</string>
+
+    <!-- Settings: appearance -->
+    <string name="sec_appearance">Appearance</string>
+    <string name="theme">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="dynamic_color">Colours from wallpaper</string>
+    <string name="language">Language</string>
+    <string name="lang_system">System</string>
+
+    <!-- About -->
+    <string name="sec_about">About</string>
+    <string name="version">Version %s</string>
+    <string name="check_updates">Check for updates</string>
+    <string name="auto_update">Check for updates automatically</string>
+    <string name="github">GitHub</string>
+    <string name="website">My apps: polemarxos.github.io</string>
+    <string name="error_log">Error log</string>
+    <string name="error_log_empty">The log is empty.</string>
+    <string name="share">Share</string>
+    <string name="clear">Clear</string>
+    <string name="about_text">Shows who is on your Wi-Fi. Everything stays on the phone: no account, no ads, no data sent anywhere.</string>
+
+    <!-- Update -->
+    <string name="update_available">Version %s is available</string>
+    <string name="update_text">A new version is ready.</string>
+    <string name="up_to_date">You have the latest version.</string>
+    <string name="downloading">Downloading…</string>
+    <string name="update_failed">Could not update: %s</string>
+    <string name="update">Update</string>
+    <string name="later">Later</string>
+
+    <!-- Notifications -->
+    <string name="channel_new">New devices</string>
+    <string name="channel_new_text">When an unknown device joins a watched network</string>
+    <string name="notif_one">New device on %s</string>
+    <string name="notif_many">%1$d new devices on %2$s</string>
+</resources>
