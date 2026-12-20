@@ -1,5 +1,9 @@
 # Changes
 
+## 1.3.1
+- No more devices listed twice: a device is recognised by any of its names or its MAC, and entries saved twice by older versions are joined into one (your names and trusted marks are kept)
+- Android phones change their network name (Android_XXXX) from time to time; that name no longer counts as a new device, and the phone is shown as an Android phone
+
 ## 1.3.0
 - Full list of about 40 000 makers from the MAC address
 - TP-Link Kasa and Tapo devices are found with their model and the name you gave them in the app

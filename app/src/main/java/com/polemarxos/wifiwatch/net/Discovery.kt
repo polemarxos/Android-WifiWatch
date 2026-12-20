@@ -169,11 +169,12 @@ class Discovery(private val context: Context, private val link: Link) {
     private fun toDevice(s: Seen, now: Long): Device {
         val mac = s.nb?.mac ?: s.tp?.mac
         val udn = s.upnp?.udn
-        val host = s.mdns?.hostname
+        val host = s.mdns?.hostname?.takeIf { !Inventory.isRotating(it) }
+        val androidPhone = Inventory.isRotating(s.mdns?.hostname)
         val self = s.ip == link.ip
         val gateway = s.ip == link.gateway
         val name = s.tp?.alias ?: s.mdns?.friendly ?: s.upnp?.friendlyName ?: s.nb?.name ?: s.routerName
-            ?: s.mdns?.hostname?.let { Dns.cleanHost(it, s.ip) } ?: s.rdns?.let { Dns.cleanHost(it, s.ip) } ?: s.httpTitle
+            ?: host?.let { Dns.cleanHost(it, s.ip) } ?: s.rdns?.let { Dns.cleanHost(it, s.ip) } ?: s.httpTitle
             ?: s.httpRealm ?: Classifier.certLabel(s.certName)
         val model = s.tp?.model ?: s.mdns?.model ?: listOfNotNull(s.upnp?.modelName, s.upnp?.modelNumber).joinToString(" ").ifBlank { null }
         val vendor = Classifier.vendor(mac) ?: s.upnp?.manufacturer ?: Classifier.makerFrom(listOf(s.certName, s.httpServer, s.httpRealm, s.httpTitle))
@@ -181,7 +182,7 @@ class Discovery(private val context: Context, private val link: Link) {
         val type = Classifier.type(
             listOf(name, host, model, vendor, s.rdns, s.routerName, s.httpTitle, s.httpServer, s.upnp?.manufacturer,
                 s.upnp?.deviceType, s.nb?.name, s.httpRealm, s.certName, s.tp?.type, s.tp?.model,
-                if (self) "android phone" else null),
+                if (self || androidPhone) "android phone" else null),
             services, s.ports, s.upnp?.deviceType, isGateway = gateway,
         )
         // Answers ping and nothing else, no name anywhere: almost always a phone or tablet in power saving.

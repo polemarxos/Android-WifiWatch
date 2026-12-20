@@ -272,6 +272,35 @@ class CoreTests {
         assertFalse(r.devices.first { it.key == "nb:desktop" }.online)
     }
 
+    @Test fun noDuplicates() {
+        // saved by older versions: DESKTOP2 known by its router name, an Android phone under two random mDNS names
+        val saved = listOf(
+            dev("dns:desktop2", "192.168.1.110").copy(name = "DESKTOP2", trusted = true, firstSeen = 1),
+            dev("mdns:android_ozpwxow8", "192.168.1.11", "Android_OZPWXOW8").copy(name = "Android_OZPWXOW8", firstSeen = 2, online = false),
+            dev("mdns:android_ahw45vd8", "192.168.1.11", "Android_AHW45VD8").copy(name = "Android_AHW45VD8", firstSeen = 3, online = false),
+            dev("ip:192.168.1.3", "192.168.1.3").copy(name = "TPRI-DEVICE", firstSeen = 1),
+            dev("ip:192.168.1.10", "192.168.1.10").copy(name = "TPRI-DEVICE", firstSeen = 1),
+        )
+        // now: DESKTOP2 also gives its MAC; the phone has yet another random name; two TP-Link devices share a name
+        val scan = listOf(
+            dev("mac:3C:52:82:01:02:03", "192.168.1.110").copy(name = "DESKTOP2", mac = "3C:52:82:01:02:03"),
+            dev(Inventory.keyFor(null, null, "Android_ZZZ11122", null, null, "192.168.1.11"), "192.168.1.11"),
+            dev("ip:192.168.1.3", "192.168.1.3").copy(name = "TPRI-DEVICE"),
+            dev("ip:192.168.1.10", "192.168.1.10").copy(name = "TPRI-DEVICE"),
+        )
+        val r = Inventory.merge(saved, scan, 100)
+        assertEquals(r.devices.map { it.ip }.toString(), 4, r.devices.size)
+        assertTrue(r.added.isEmpty())
+        val pc = r.devices.first { it.ip == "192.168.1.110" }
+        assertTrue(pc.trusted)
+        assertEquals("mac:3C:52:82:01:02:03", pc.key)
+        assertEquals(1L, pc.firstSeen)
+        assertEquals(2L, r.devices.first { it.ip == "192.168.1.11" }.firstSeen)
+        assertTrue(Inventory.isRotating("Android_OZPWXOW8"))
+        assertFalse(Inventory.isRotating("Android TV"))
+        assertEquals("ip:192.168.1.11", Inventory.keyFor(null, null, "Android_OZPWXOW8", null, null, "192.168.1.11"))
+    }
+
     @Test fun baselineScanDoesNotNotify() {
         val stranger = dev("ip:192.168.1.99", "192.168.1.99")
         assertTrue(Inventory.toNotify(listOf(stranger), baselineDone = false).isEmpty())
